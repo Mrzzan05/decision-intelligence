@@ -257,9 +257,9 @@ a:hover { text-decoration: underline; }
 }
 .chart-canvas-wrap {
     position: relative;
-    height: 340px;
+    height: 400px;
     width: 100%;
-    max-width: 680px;
+    max-width: 100%;
     margin: 0 auto;
 }
 
@@ -464,7 +464,7 @@ details summary { cursor: pointer; font-weight: 600; font-size: var(--text-sm); 
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--space-4); }
 .field-hint { color: var(--muted); font-size: var(--text-xs); margin-top: var(--space-1); }
 .bar-row { display: grid; grid-template-columns: minmax(110px, 1.3fr) 3fr auto; gap: var(--space-3); align-items: center; margin-bottom: var(--space-2); font-size: var(--text-sm); }
-.inline-form { display: inline; }
+.inline-form { display: contents; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 
@@ -718,7 +718,7 @@ details summary { cursor: pointer; font-weight: 600; font-size: var(--text-sm); 
 }
 
 .sr-only-form { display: none; }
-.inline-form { display: inline; }
+.inline-form { display: contents; }
 .brand-icon { width: 28px; height: 28px; color: var(--primary); }
 .theme-label { font-size: var(--text-xs); color: #cbd5e1; }
 .btn-nav-signout { color: #f8fafc; }
@@ -856,3 +856,243 @@ details summary { cursor: pointer; font-weight: 600; font-size: var(--text-sm); 
     font-weight: 700;
     margin-right: 0.25rem;
 }
+
+/* === BEGIN animated icons (add_icon_animations.py) === */
+/* Lucide adds `lucide lucide-<name>` classes to every <svg>, so each icon can be targeted by name. */
+.icon-inline {
+    transform-origin: 50% 50%;
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 1) generic hover: any icon inside a link or button lifts and tilts a little */
+a:hover .icon-inline,
+.btn:hover .icon-inline {
+    transform: translateY(-1px) scale(1.14) rotate(-6deg);
+}
+
+/* 2) icon-specific animations (hover unless stated) */
+.lucide-scale:hover,
+.btn:hover .lucide-scale { animation: icon-tilt 0.7s ease-in-out; }
+
+a:hover .lucide-git-compare { animation: icon-nudge-x 0.6s ease-in-out; }
+
+a:hover .lucide-log-in { animation: icon-nudge-x 0.6s ease-in-out; }
+a:hover .lucide-search,
+.btn:hover .lucide-search { animation: icon-search 0.7s ease-in-out; }
+a:hover .lucide-bar-chart-3 { animation: icon-bounce 0.6s ease; }
+.btn:hover .lucide-pen-line,
+a:hover .lucide-pen-line { animation: icon-write 0.6s ease-in-out; }
+.btn:hover .lucide-sliders-horizontal,
+a:hover .lucide-sliders-horizontal { animation: icon-shake 0.5s ease-in-out; }
+.btn:hover .lucide-bookmark-check,
+a:hover .lucide-bookmark-check { animation: icon-bounce 0.6s ease; }
+
+/* idle animations: only a few, slow and subtle */
+.brand-icon { animation: icon-float 3.4s ease-in-out infinite; }
+.lucide-sparkles { animation: icon-twinkle 2.2s ease-in-out infinite; }
+.lucide-radar { animation: icon-sweep 7s linear infinite; }
+.lucide-award { transform-origin: 50% 20%; }
+a:hover .lucide-award,
+.btn:hover .lucide-award { animation: icon-swing 0.9s ease-in-out; }
+
+/* state animation: the bookmark "pops" the moment a product becomes saved */
+.btn.is-active .lucide-bookmark { animation: icon-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); fill: currentColor; }
+.lucide-check-circle-2 { animation: icon-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+
+@keyframes icon-tilt {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-14deg); }
+    50% { transform: rotate(12deg); }
+    75% { transform: rotate(-6deg); }
+}
+@keyframes icon-nudge-x {
+    0%, 100% { transform: translateX(0); }
+    40% { transform: translateX(4px); }
+    70% { transform: translateX(-1px); }
+}
+@keyframes icon-search {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    30% { transform: translate(-2px, -2px) scale(1.15); }
+    60% { transform: translate(2px, 1px) scale(1.15); }
+}
+@keyframes icon-bounce {
+    0%, 100% { transform: translateY(0); }
+    35% { transform: translateY(-4px); }
+    65% { transform: translateY(1px); }
+}
+@keyframes icon-write {
+    0%, 100% { transform: rotate(0) translateX(0); }
+    30% { transform: rotate(-10deg) translateX(-2px); }
+    60% { transform: rotate(6deg) translateX(2px); }
+}
+@keyframes icon-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-2px); }
+    40% { transform: translateX(2px); }
+    60% { transform: translateX(-1px); }
+    80% { transform: translateX(1px); }
+}
+@keyframes icon-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+}
+@keyframes icon-twinkle {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.18); opacity: 0.75; }
+}
+@keyframes icon-sweep {
+    to { transform: rotate(360deg); }
+}
+@keyframes icon-swing {
+    0%, 100% { transform: rotate(0); }
+    30% { transform: rotate(-16deg); }
+    60% { transform: rotate(12deg); }
+    85% { transform: rotate(-5deg); }
+}
+@keyframes icon-pop {
+    0% { transform: scale(0.4); opacity: 0; }
+    60% { transform: scale(1.3); opacity: 1; }
+    100% { transform: scale(1); }
+}
+
+/* 3) page-level motion */
+@keyframes card-fade-up {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.card, .kpi-card, .stat, .slot-card { animation: card-fade-up 0.4s ease backwards; }
+.grid-3 > :nth-child(2), .stat-grid > :nth-child(2) { animation-delay: 0.05s; }
+.grid-3 > :nth-child(3), .stat-grid > :nth-child(3) { animation-delay: 0.1s; }
+.grid-3 > :nth-child(4), .stat-grid > :nth-child(4) { animation-delay: 0.15s; }
+
+@keyframes bar-grow {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+.score-bar-fill { transform-origin: left center; animation: bar-grow 0.8s ease-out backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+    .icon-inline, .brand-icon, [class*="lucide-"], .card, .kpi-card, .stat, .slot-card, .score-bar-fill {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+/* === END animated icons === */
+
+/* === BEGIN visual fixes (fix_visual_issues.py) === */
+/* icons placed inside headings scale with the heading text */
+h1 .icon-inline, h2 .icon-inline, h3 .icon-inline {
+    width: 0.85em;
+    height: 0.85em;
+    vertical-align: -0.08em;
+    margin-right: 0.35rem;
+}
+/* === END visual fixes === */
+
+/* === BEGIN remaining improvements (fix_remaining.py) === */
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* product picture / placeholder */
+.product-visual {
+    aspect-ratio: 16 / 9;
+    margin-bottom: var(--space-3);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: linear-gradient(135deg, hsl(var(--hue, 220) 70% 50% / 0.30), hsl(var(--hue, 220) 70% 35% / 0.12));
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+.product-visual span {
+    font-size: var(--text-2xl);
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: hsl(var(--hue, 220) 65% 55%);
+}
+.product-visual.has-image { background: var(--surface); }
+.product-visual img { width: 100%; height: 100%; object-fit: contain; padding: var(--space-2); }
+.product-visual.is-compact { max-width: 220px; }
+
+/* suggested comparisons + chart zoom + review pager */
+.suggestion-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    align-items: flex-start;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+.suggestion-list { list-style: none; display: grid; gap: var(--space-1); font-size: var(--text-sm); }
+.zoom-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: var(--text-xs);
+    color: var(--muted);
+    cursor: pointer;
+}
+.chart-zoom-note { color: var(--warning-text); }
+.review-pager { display: flex; align-items: center; justify-content: center; gap: var(--space-4); margin: var(--space-4) 0; }
+
+/* mobile navigation: collapsible only when JavaScript is available */
+.nav-toggle {
+    display: none;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: #f8fafc;
+    border-radius: var(--radius-md);
+    padding: 0.4rem 0.55rem;
+    cursor: pointer;
+}
+@media (max-width: 900px) {
+    .js .nav-toggle { display: inline-flex; align-items: center; }
+    .js .navbar .nav-links { display: none; width: 100%; flex-direction: column; align-items: stretch; gap: var(--space-2); }
+    .js .navbar .nav-links.is-open { display: flex; }
+}
+/* === END remaining improvements === */
+
+/* === BEGIN theme toggle + brand logos (fix_theme_and_logos.py) === */
+/* theme toggle: one icon per mode, only the active one is displayed (spins in on change) */
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    color: #f8fafc;
+    cursor: pointer;
+}
+.theme-toggle:hover { background: rgba(148, 163, 184, 0.18); }
+.theme-icon { display: none; }
+html[data-theme="light"] .theme-icon-light,
+html[data-theme="dark"] .theme-icon-dark,
+html:not([data-theme="light"]):not([data-theme="dark"]) .theme-icon-system {
+    display: inline-block;
+    animation: theme-spin 0.45s ease;
+}
+@keyframes theme-spin {
+    from { transform: rotate(-120deg) scale(0.3); opacity: 0; }
+    to { transform: rotate(0) scale(1); opacity: 1; }
+}
+
+/* brand logo drawn with a mask: takes the brand hue in light and dark mode */
+.product-visual .brand-logo {
+    display: block;
+    width: 46%;
+    height: 46%;
+    font-size: 0;
+    letter-spacing: 0;
+    background-color: var(--text);
+    opacity: 0.92;
+    -webkit-mask: var(--logo) center / contain no-repeat;
+    mask: var(--logo) center / contain no-repeat;
+}
+/* calm tile behind a logo (tiles without a logo keep the coloured initials look) */
+.product-visual:has(.brand-logo) {
+    background: linear-gradient(135deg, hsl(var(--hue, 220) 22% 50% / 0.22), hsl(var(--hue, 220) 22% 35% / 0.08));
+}
+/* === END theme toggle + brand logos === */

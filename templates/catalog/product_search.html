@@ -54,6 +54,7 @@
     {% for product in products %}
         <div class="card flex-col-between">
             <div>
+                {% include "partials/product_visual.html" with product=product %}
                 <div class="flex-between">
                     <span class="badge badge-primary">{{ product.category.name }}</span>
                     <strong>&dollar;{{ product.price }}</strong>

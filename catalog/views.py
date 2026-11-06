@@ -94,7 +94,14 @@ def product_detail_view(request: HttpRequest, product_slug: str) -> HttpResponse
     ranked_products = rank_products_for_category(base_product.category, weights=weights)
     product = next((p for p in ranked_products if p.id == base_product.id), base_product)
 
-    reviews = base_product.reviews.select_related("user").prefetch_related("scores__criteria")
+    all_reviews = (
+        base_product.reviews.select_related("user")
+        .prefetch_related("scores__criteria")
+        .order_by("-created_at", "-id")
+    )
+    review_paginator = Paginator(all_reviews, 10)
+    reviews = review_paginator.get_page(request.GET.get("rpage"))
+    review_query = urlencode([(k, v) for k, v in request.GET.items() if k != "rpage"])
 
     is_saved = False
     if request.user.is_authenticated:
@@ -108,9 +115,28 @@ def product_detail_view(request: HttpRequest, product_slug: str) -> HttpResponse
         "smart_summary": getattr(product, "smart_summary", {}),
         "normalized_specs": product.get_normalized_specs(),
         "reviews": reviews,
+        "review_total": review_paginator.count,
+        "review_query": review_query,
         "is_saved": is_saved,
     }
     return render(request, "catalog/product_detail.html", context)
+
+
+def _suggested_comparisons(max_categories: int = 3, per_category: int = 3) -> list[dict]:
+    """Top-rated models per category, as ready-made comparisons for the empty compare page."""
+    suggestions: list[dict] = []
+    for category in Category.objects.order_by("name")[:max_categories]:
+        top = list(
+            Product.objects.filter(category=category)
+            .with_average_scores()
+            .filter(review_count__gt=0)
+            .order_by("-average_score", "-review_count", "name")[:per_category]
+        )
+        if len(top) >= 2:
+            suggestions.append(
+                {"category": category, "products": top, "query": urlencode([("p", p.slug) for p in top])}
+            )
+    return suggestions
 
 
 def product_compare_view(request: HttpRequest) -> HttpResponse:
@@ -132,6 +158,9 @@ def product_compare_view(request: HttpRequest) -> HttpResponse:
         "all_products": all_products,
         "selected_slugs": [p.slug for p in matrix["products"]],
         "has_custom_weights": bool(weights),
+        # the slot-picker form re-submits these as hidden inputs, otherwise the weights would be lost
+        "weight_params": {f"weight_{cid}": f"{w:g}" for cid, w in weights.items()},
+        "suggestions": _suggested_comparisons() if len(matrix["products"]) < 2 else [],
         "weights_query": urlencode({f"weight_{cid}": f"{w:g}" for cid, w in weights.items()}),
     }
     return render(request, "catalog/product_compare.html", context)

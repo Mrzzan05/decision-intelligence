@@ -90,6 +90,28 @@
     </div>
 </div>
 
+{% if suggestions %}
+    <section class="card">
+        <h2 class="u-fs-text-lg">Not sure where to start? Try one of these comparisons</h2>
+        <p class="text-muted text-sm mb-3">Top-rated models of each category, ready to compare side by side.</p>
+        <div class="grid-2">
+            {% for s in suggestions %}
+                <div class="suggestion-card">
+                    <span class="badge badge-primary">{{ s.category.name }}</span>
+                    <ul class="suggestion-list">
+                        {% for p in s.products %}
+                            <li>{{ p.brand }} {{ p.name }} <span class="text-muted">&middot; {{ p.average_score|floatformat:1 }}/10</span></li>
+                        {% endfor %}
+                    </ul>
+                    <a class="btn btn-sm" href="{% url 'catalog:product_compare' %}?{{ s.query }}">
+                        <i data-lucide="scale" class="icon-inline"></i> Compare these {{ s.products|length }}
+                    </a>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+
 {% if compared_products %}
     <!-- Visual Comparison: Animated Radar Chart & Grouped Bar Chart Switcher -->
     <div class="chart-panel">
@@ -97,6 +119,7 @@
             <div>
                 <h3><i data-lucide="radar" class="icon-inline"></i> Visual Criteria Comparison (Radar vs. Grouped Bar)</h3>
                 <p class="text-muted text-xs">Compare strengths and trade-offs across all category criteria.</p>
+                <p class="chart-zoom-note text-xs" id="chart_zoom_note" hidden>Axis starts at 4, not 0 &mdash; differences look larger than they are.</p>
             </div>
             <div class="flex-row-gap-2">
                 <button type="button" class="btn btn-outline btn-sm" onclick="switchCompareChart('radar')">
@@ -105,6 +128,9 @@
                 <button type="button" class="btn btn-outline btn-sm" onclick="switchCompareChart('bar')">
                     <i data-lucide="bar-chart-2" class="icon-inline"></i> Grouped Bar Chart
                 </button>
+                <label class="zoom-toggle">
+                    <input type="checkbox" id="chart_zoom_toggle" onchange="setCompareChartZoom(this.checked)"> Zoom axis to 4&ndash;10
+                </label>
             </div>
         </div>
         <div class="chart-canvas-wrap">
@@ -174,6 +200,7 @@
                     {% endfor %}
                 </tr>
 
+                {% if matrix.important_criteria_rows %}
                 <!-- Section 1: Important Criteria for You -->
                 <tr class="compare-section-row">
                     <td colspan="{{ compared_products|length|add:1 }}">
@@ -197,6 +224,7 @@
                         {% endfor %}
                     </tr>
                 {% endfor %}
+                {% endif %}
 
                 {% if matrix.secondary_criteria_rows %}
                     <tr class="compare-section-row">
@@ -279,6 +307,7 @@
         const identicalCount = {{ matrix.identical_spec_count }};
         let compareChartInstance = null;
         let currentCompareChartType = "radar";
+        let compareChartZoom = false;
 
         function toggleIdenticalRows() {
             identicalHidden = !identicalHidden;
@@ -291,6 +320,13 @@
                     ? "Show all specifications (" + identicalCount + " identical hidden)"
                     : "Hide " + identicalCount + " identical specification" + (identicalCount === 1 ? "" : "s");
             }
+        }
+
+        function setCompareChartZoom(on) {
+            compareChartZoom = !!on;
+            const note = document.getElementById("chart_zoom_note");
+            if (note) note.hidden = !compareChartZoom;
+            renderCompareChart();
         }
 
         function renderCompareChart() {
@@ -324,7 +360,7 @@
                     },
                     scales: isRadar ? {
                         r: {
-                            min: 0,
+                            min: compareChartZoom ? 4 : 0,
                             max: 10,
                             ticks: { stepSize: 2, color: textColor, backdropColor: "transparent" },
                             grid: { color: gridColor },
@@ -332,8 +368,24 @@
                             pointLabels: { color: textColor, font: { size: 12, weight: "600" } }
                         }
                     } : {
-                        x: { ticks: { color: textColor }, grid: { color: gridColor } },
-                        y: { min: 0, max: 10, ticks: { color: textColor }, grid: { color: gridColor } }
+                        x: {
+                            ticks: {
+                                color: textColor, maxRotation: 0, autoSkip: false,
+                                callback: function(value) {
+                                    // wrap long criterion names into short lines instead of rotating them
+                                    const words = String(this.getLabelForValue(value)).split(" ");
+                                    const lines = []; let line = "";
+                                    words.forEach(function(w) {
+                                        if (line && (line + " " + w).length > 13) { lines.push(line); line = w; }
+                                        else { line = (line ? line + " " : "") + w; }
+                                    });
+                                    if (line) lines.push(line);
+                                    return lines;
+                                }
+                            },
+                            grid: { color: gridColor }
+                        },
+                        y: { min: compareChartZoom ? 4 : 0, max: 10, ticks: { color: textColor }, grid: { color: gridColor } }
                     }
                 }
             });
@@ -420,7 +472,16 @@
         });
     }
 
+    function updateSubmitState() {
+        const filled = slots.filter(function(s) { return s; }).length;
+        const btn = document.getElementById("submit_slots_btn");
+        if (!btn) return;
+        btn.disabled = filled < 2;
+        btn.title = filled < 2 ? "Pick at least 2 models to compare" : "";
+    }
+
     function renderSlots() {
+        updateSubmitState();
         const container = document.getElementById("comparison_slots_container");
         if (!container) return;
         container.textContent = "";
@@ -638,56 +699,6 @@
     renderCategoryTabs();
     renderSlots();
 
-    let compareChartInstance = null;
-    let currentChartType = "radar";
-
-    function renderCompareChart() {
-        const payloadEl = document.getElementById("compare_chart_payload");
-        const canvas = document.getElementById("compare_visual_chart");
-        if (!payloadEl || !canvas || !window.Chart) return;
-        const chartData = JSON.parse(payloadEl.textContent || "{}");
-        if (!chartData.labels || !chartData.datasets) return;
-
-        if (compareChartInstance) compareChartInstance.destroy();
-        const isDark = document.documentElement.getAttribute("data-theme") === "dark" ||
-            (document.documentElement.getAttribute("data-theme") === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-        const textColor = isDark ? "#cbd5e1" : "#334155";
-        const gridColor = isDark ? "rgba(148, 163, 184, 0.2)" : "rgba(100, 116, 139, 0.2)";
-        const isRadar = currentChartType === "radar";
-
-        compareChartInstance = new Chart(canvas, {
-            type: currentChartType,
-            data: chartData,
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { labels: { color: textColor } } },
-                scales: isRadar ? {
-                    r: {
-                        min: 0, max: 10,
-                        ticks: { stepSize: 2, color: textColor, backdropColor: "transparent" },
-                        grid: { color: gridColor },
-                        angleLines: { color: gridColor },
-                        pointLabels: { color: textColor }
-                    }
-                } : {
-                    x: { ticks: { color: textColor }, grid: { color: gridColor } },
-                    y: { min: 0, max: 10, ticks: { color: textColor }, grid: { color: gridColor } }
-                }
-            }
-        });
-    }
-
-    document.getElementById("btn_chart_radar")?.addEventListener("click", function() {
-        currentChartType = "radar";
-        renderCompareChart();
-    });
-    document.getElementById("btn_chart_bar")?.addEventListener("click", function() {
-        currentChartType = "bar";
-        renderCompareChart();
-    });
-    window.updateDecisionChartTheme = renderCompareChart;
-    renderCompareChart();
 })();
 </script>
 

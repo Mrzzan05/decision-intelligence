@@ -192,6 +192,23 @@ class Product(TimeStampedModel):
             )
         return normalized
 
+    @property
+    def brand_hue(self) -> int:
+        """Stable colour (0-359) derived from the brand name, used for the image placeholder."""
+        return sum(ord(ch) for ch in self.brand.lower()) * 7 % 360
+
+    @property
+    def initials(self) -> str:
+        """Two-letter badge for the placeholder tile, e.g. 'AP' for Apple."""
+        return (self.brand.strip()[:2] or "?").upper()
+
+    @property
+    def logo_url(self) -> str | None:
+        """Static URL of the brand logo (static/brands/<brand>.svg) or None."""
+        from catalog.brand_logos import brand_logo_url
+
+        return brand_logo_url(self.brand)
+
     def __str__(self) -> str:
         return f"{self.brand} {self.name}"
 

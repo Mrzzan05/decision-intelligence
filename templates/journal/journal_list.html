@@ -25,16 +25,17 @@
 
         <div class="grid-2 u-mt-0-75rem">
             <div class="summary-box">
-                <strong>🎯 Pre-Purchase Expectation (Expected: {{ entry.expected_rating|default:"-" }}/10)</strong>
+                <strong><i data-lucide="target" class="icon-inline"></i> Pre-purchase expectation ({% if entry.expected_rating %}{{ entry.expected_rating }}/10{% else %}not set{% endif %})</strong>
                 <p>{{ entry.expected_outcome|default:"Not recorded yet." }}</p>
             </div>
             <div class="summary-box">
-                <strong>🔍 Post-Purchase Reality (Actual: {{ entry.satisfaction_rating|default:"Pending" }}/10)</strong>
-                <p>{{ entry.actual_experience|default:"Update this after using the product for a few weeks/months." }}</p>
+                <strong><i data-lucide="telescope" class="icon-inline"></i> Post-purchase reality ({% if entry.satisfaction_rating %}{{ entry.satisfaction_rating }}/10{% else %}pending{% endif %})</strong>
+                <p>{% if entry.actual_experience %}{{ entry.actual_experience }}{% elif entry.satisfaction_rating %}No written notes yet.{% else %}Update this after using the product for a few weeks/months.{% endif %}</p>
             </div>
         </div>
 
         {% if entry.weights_snapshot %}
+            <p class="text-muted text-xs u-mt-0-75rem">Your priorities when you decided (0&ndash;10):</p>
             <div class="spec-pills">
                 {% for crit_name, w_val in entry.weights_snapshot.items %}
                     <span class="spec-pill">{{ crit_name }}: <strong>{{ w_val }}/10</strong></span>
@@ -50,7 +51,7 @@
                     </span>
                 {% endif %}
             </div>
-            <a href="{% url 'update_decision' entry.id %}" class="btn btn-outline">✏️ Log / Update Post-Purchase Experience</a>
+            <a href="{% url 'update_decision' entry.id %}" class="btn btn-outline"><i data-lucide="pen-line" class="icon-inline"></i> Log / update post-purchase experience</a>
         </div>
     </div>
 {% empty %}

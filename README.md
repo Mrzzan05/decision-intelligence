@@ -256,3 +256,12 @@ docker run --rm -p 8000:8000 \
 The image runs as a non-root user and serves static files through WhiteNoise. Run
 `python manage.py migrate` against the database once before first use
 (`docker run ... decision-intelligence python manage.py migrate`).
+
+---
+
+## 9. Brand logos
+
+Product tiles show the brand logo from `static/brands/<brand>.svg` (no product photos). Fetch them once with
+`uv run python manage.py fetch_brand_logos` and commit the files; brands without a file fall back to an initials tile.
+Logo files come from [Simple Icons](https://simpleicons.org) (CC0). Logos are trademarks of their respective owners and are
+used only to identify the brand.

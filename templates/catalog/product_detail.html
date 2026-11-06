@@ -9,6 +9,7 @@
 
 <div class="page-head u-mt-space-3">
     <div>
+        {% include "partials/product_visual.html" with product=product compact=True %}
         <span class="eyebrow">{{ product.category.name }}</span>
         <h1>{{ product.brand }} {{ product.name }}</h1>
         {% if product.description %}<p>{{ product.description }}</p>{% endif %}
@@ -84,7 +85,7 @@
     {% endfor %}
 </section>
 
-<h2 class="u-m-space-5-0-space-3">Community reviews ({{ reviews|length }})</h2>
+<h2 id="reviews" class="u-m-space-5-0-space-3">Community reviews ({{ review_total }})</h2>
 {% for rev in reviews %}
     <article class="card review-card">
         <div class="review-meta">
@@ -112,4 +113,15 @@
 {% empty %}
     <div class="card"><p>No reviews yet. <a href="{% url 'reviews:write_review' product.slug %}">Be the first to review this product.</a></p></div>
 {% endfor %}
+{% if reviews.paginator.num_pages > 1 %}
+    <nav class="review-pager" aria-label="Review pages">
+        {% if reviews.has_previous %}
+            <a class="btn btn-outline btn-sm" href="?{% if review_query %}{{ review_query }}&amp;{% endif %}rpage={{ reviews.previous_page_number }}#reviews">&larr; Newer</a>
+        {% endif %}
+        <span class="text-muted text-sm">Page {{ reviews.number }} of {{ reviews.paginator.num_pages }}</span>
+        {% if reviews.has_next %}
+            <a class="btn btn-outline btn-sm" href="?{% if review_query %}{{ review_query }}&amp;{% endif %}rpage={{ reviews.next_page_number }}#reviews">Older &rarr;</a>
+        {% endif %}
+    </nav>
+{% endif %}
 {% endblock %}

@@ -1,0 +1,8 @@
+{# Product picture: real image (image_url) > brand logo (static/brands/<brand>.svg) > coloured initials tile. #}
+{% if product.image_url %}
+<div class="product-visual has-image{% if compact %} is-compact{% endif %}"><img src="{{ product.image_url }}" alt="{{ product.brand }} {{ product.name }}" loading="lazy" referrerpolicy="no-referrer"></div>
+{% else %}
+{% with logo=product.logo_url %}
+<div class="product-visual{% if compact %} is-compact{% endif %}" style="--hue: {{ product.brand_hue }};" role="img" aria-label="{{ product.brand }} {{ product.name }}">{% if logo %}<span class="brand-logo" style="--logo: url('{{ logo }}');"></span>{% else %}<span>{{ product.initials }}</span>{% endif %}</div>
+{% endwith %}
+{% endif %}

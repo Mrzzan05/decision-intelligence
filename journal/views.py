@@ -111,8 +111,9 @@ def dashboard_view(request: HttpRequest) -> HttpResponse:
         "decisions": decisions,
         "saved_products": saved_products,
         "user_reviews": user_reviews,
-        "avg_expected": round(float(aggs["avg_expected"] or 0.0), 1),
-        "avg_actual": round(float(aggs["avg_actual"] or 0.0), 1),
+        # None (not 0.0) when nothing was recorded, so the dashboard can show "-" instead of a fake 0/10
+        "avg_expected": round(float(aggs["avg_expected"]), 1) if aggs["avg_expected"] is not None else None,
+        "avg_actual": round(float(aggs["avg_actual"]), 1) if aggs["avg_actual"] is not None else None,
         "decision_count": len(decisions),
         "analytics": build_platform_analytics(),
     }

@@ -57,10 +57,15 @@
                 <span>Avg expected</span>
                 <i data-lucide="sparkles" class="icon-inline icon-warning"></i>
             </div>
-            <div class="kpi-value">{{ avg_expected }}<span class="text-muted text-base font-normal">/10</span></div>
-            <div class="score-bar-track">
-                <div class="score-bar-fill" style="width: {% widthratio avg_expected 10 100 %}%;"></div>
-            </div>
+            {% if avg_expected is None %}
+                <div class="kpi-value">&ndash;</div>
+                <div class="score-bar-track"></div>
+            {% else %}
+                <div class="kpi-value">{{ avg_expected }}<span class="text-muted text-base font-normal">/10</span></div>
+                <div class="score-bar-track">
+                    <div class="score-bar-fill" style="width: {% widthratio avg_expected 10 100 %}%;"></div>
+                </div>
+            {% endif %}
         </div>
         <div class="kpi-sub">before buying</div>
     </div>
@@ -71,10 +76,15 @@
                 <span>Avg actual</span>
                 <i data-lucide="award" class="icon-inline icon-success"></i>
             </div>
-            <div class="kpi-value icon-success">{{ avg_actual }}<span class="text-muted text-base font-normal">/10</span></div>
-            <div class="score-bar-track">
-                <div class="score-bar-fill" style="width: {% widthratio avg_actual 10 100 %}%;"></div>
-            </div>
+            {% if avg_actual is None %}
+                <div class="kpi-value">&ndash;</div>
+                <div class="score-bar-track"></div>
+            {% else %}
+                <div class="kpi-value icon-success">{{ avg_actual }}<span class="text-muted text-base font-normal">/10</span></div>
+                <div class="score-bar-track">
+                    <div class="score-bar-fill" style="width: {% widthratio avg_actual 10 100 %}%;"></div>
+                </div>
+            {% endif %}
         </div>
         <div class="kpi-sub">after real use</div>
     </div>

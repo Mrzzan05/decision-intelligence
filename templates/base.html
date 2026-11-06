@@ -5,8 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Decision Intelligence Platform{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M9 17l5 5 9-12' stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <meta name="theme-color" content="#0f172a">
+    <script>document.documentElement.classList.add("js");</script>
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
-    <!-- Lucide Vector Icons, Lordicon Animated Icons, and Chart.js 4 -->
+    <!-- Lucide vector icons (animated via CSS) and Chart.js 4 - both vendored in static/vendor -->
     <script src="{% static 'vendor/lucide.min.js' %}"></script>
     <script src="{% static 'vendor/chart.umd.min.js' %}"></script>
     <script>
@@ -23,6 +26,7 @@
             const root = document.documentElement;
             root.setAttribute("data-theme", mode);
             localStorage.setItem("di_theme_mode", mode);
+            updateThemeToggleLabel();
             if (window.updateDecisionChartTheme) {
                 window.updateDecisionChartTheme();
             }
@@ -36,6 +40,22 @@
                     body: body.toString()
                 });
             }
+        }
+
+        const THEME_LABELS = { system: "System", light: "Light", dark: "Dark" };
+
+        function updateThemeToggleLabel() {
+            const btn = document.getElementById("theme_toggle");
+            if (!btn) return;
+            const mode = document.documentElement.getAttribute("data-theme") || "system";
+            const label = "Theme: " + (THEME_LABELS[mode] || "System") + " (click to change)";
+            btn.setAttribute("aria-label", label);
+            btn.title = label;
+        }
+
+        function cycleThemeMode() {
+            const mode = document.documentElement.getAttribute("data-theme") || "system";
+            setThemeMode({ system: "light", light: "dark", dark: "system" }[mode] || "system");
         }
 
         function refreshLucideIcons() {
@@ -53,7 +73,10 @@
             <i data-lucide="award" class="icon-inline brand-icon"></i>
             <span>Decision Intelligence</span>
         </a>
-        <div class="nav-links">
+        <button type="button" class="nav-toggle" id="nav_toggle" aria-expanded="false" aria-controls="nav_links" aria-label="Toggle navigation menu">
+            <i data-lucide="menu" class="icon-inline"></i>
+        </button>
+        <div class="nav-links" id="nav_links">
             <a href="{% url 'home' %}"><i data-lucide="layers" class="icon-inline"></i> Categories</a>
             <a href="{% url 'catalog:product_search' %}"><i data-lucide="search" class="icon-inline"></i> Search &amp; Filter</a>
             <a href="{% url 'catalog:product_compare' %}"><i data-lucide="git-compare" class="icon-inline"></i> Compare</a>
@@ -70,12 +93,11 @@
                 <a href="{% url 'accounts:signup' %}" class="btn btn-sm">Sign Up</a>
             {% endif %}
 
-            <label for="theme_switcher" class="theme-label">Theme:</label>
-            <select id="theme_switcher" class="theme-Select" onchange="setThemeMode(this.value)">
-                <option value="system">System</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-            </select>
+            <button type="button" class="theme-toggle" id="theme_toggle" onclick="cycleThemeMode()" aria-label="Theme: System (click to change)" title="Theme: System (click to change)">
+                <i data-lucide="monitor" class="icon-inline theme-icon theme-icon-system"></i>
+                <i data-lucide="sun" class="icon-inline theme-icon theme-icon-light"></i>
+                <i data-lucide="moon" class="icon-inline theme-icon theme-icon-dark"></i>
+            </button>
         </div>
     </nav>
 
@@ -95,10 +117,7 @@
     </main>
 
     <script>
-        const switcher = document.getElementById("theme_switcher");
-        if (switcher) {
-            switcher.value = document.documentElement.getAttribute("data-theme") || "system";
-        }
+        updateThemeToggleLabel();
 
         function getTray() {
             try { return JSON.parse(localStorage.getItem("di_compare_tray") || "[]"); }
@@ -179,6 +198,21 @@
         });
         renderCompareTray();
         refreshLucideIcons();
+    </script>
+    <script>
+        (function() {
+            const btn = document.getElementById("nav_toggle");
+            const links = document.getElementById("nav_links");
+            if (!btn || !links) return;
+            function setOpen(open) {
+                links.classList.toggle("is-open", open);
+                btn.setAttribute("aria-expanded", open ? "true" : "false");
+            }
+            btn.addEventListener("click", function() { setOpen(!links.classList.contains("is-open")); });
+            document.addEventListener("keydown", function(e) {
+                if (e.key === "Escape" && links.classList.contains("is-open")) { setOpen(false); btn.focus(); }
+            });
+        })();
     </script>
 </body>
 </html>
