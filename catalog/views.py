@@ -19,6 +19,9 @@ from recommendations.services import (
 from reviews.models import Review
 
 
+MAX_PRICE_FILTER = Decimal("99999999.99")
+
+
 def _parse_finite_decimal(raw: str) -> Decimal | None:
     if not raw:
         return None
@@ -26,7 +29,7 @@ def _parse_finite_decimal(raw: str) -> Decimal | None:
         val = Decimal(raw)
     except (InvalidOperation, ValueError):
         return None
-    return val if val.is_finite() and val >= 0 else None
+    return val if val.is_finite() and Decimal("0") <= val <= MAX_PRICE_FILTER else None
 
 
 def _parse_finite_score(raw: str) -> float | None:
@@ -95,10 +98,14 @@ def product_search_view(request: HttpRequest) -> HttpResponse:
     )
 
     user_budget = None
+    budget_filter_query = ""
     if request.user.is_authenticated:
         pref = UserPreference.objects.filter(user=request.user).only("default_budget").first()
         if pref and pref.default_budget is not None:
             user_budget = pref.default_budget
+            budget_params = dict(pager_params)
+            budget_params["max_price"] = f"{user_budget.normalize():f}"
+            budget_filter_query = urlencode(budget_params)
 
     categories = Category.objects.all()
     context = {
@@ -114,6 +121,7 @@ def product_search_view(request: HttpRequest) -> HttpResponse:
         "search_query_string": search_query_string,
         "has_active_filters": has_active_filters,
         "user_budget": user_budget,
+        "budget_filter_query": budget_filter_query,
     }
     return render(request, "catalog/product_search.html", context)
 
@@ -136,7 +144,8 @@ def product_detail_view(request: HttpRequest, product_slug: str) -> HttpResponse
     reviews = review_paginator.get_page(request.GET.get("rpage"))
     review_query = urlencode([(k, v) for k, v in request.GET.items() if k != "rpage"])
 
-    top_ids = {c.id for c in base_product.category.criteria.all() if c.parent_id is None}
+    criteria_breakdown = getattr(product, "criteria_breakdown", [])
+    top_ids = {item["id"] for item in criteria_breakdown if not item["is_subcriterion"]}
     scoped_weights = {cid: w for cid, w in weights.items() if cid in top_ids}
     weights_query = urlencode({f"weight_{cid}": f"{w:g}" for cid, w in scoped_weights.items()})
 

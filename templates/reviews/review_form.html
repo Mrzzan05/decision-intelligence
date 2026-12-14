@@ -26,19 +26,21 @@
 
 <form method="post" class="card">
     {% csrf_token %}
-    <h2 class="u-fs-text-lg mb-3">1. Score each criterion</h2>
-    <div class="form-grid">
-        {% for crit in criteria_list %}
-            <div>
-                <label class="u-fw-600 u-d-block text-sm" for="criteria_{{ crit.id }}">
-                    {% if crit.parent_id %}<span class="subcriterion-prefix">&#8627;</span>{% endif %}{{ crit.name }}
-                </label>
-                <input type="number" id="criteria_{{ crit.id }}" name="criteria_{{ crit.id }}" min="1" max="10" step="1" inputmode="numeric" placeholder="1 - 10" value="{{ crit.initial_score|default_if_none:'' }}" required>
-            </div>
-        {% endfor %}
-    </div>
+    {% if criteria_list %}
+        <h2 class="u-fs-text-lg mb-3">1. Score each criterion</h2>
+        <div class="form-grid">
+            {% for crit in criteria_list %}
+                <div>
+                    <label class="u-fw-600 u-d-block text-sm" for="criteria_{{ crit.id }}">
+                        {% if crit.parent_id %}<span class="subcriterion-prefix">&#8627;</span>{% endif %}{{ crit.name }}
+                    </label>
+                    <input type="number" id="criteria_{{ crit.id }}" name="criteria_{{ crit.id }}" min="1" max="10" step="1" inputmode="numeric" placeholder="1 - 10" value="{{ crit.initial_score|default_if_none:'' }}" required>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
 
-    <h2 class="u-fs-text-lg mt-5 mb-3">2. Your experience</h2>
+    <h2 class="u-fs-text-lg {% if criteria_list %}mt-5 {% endif %}mb-3">{% if criteria_list %}2. {% endif %}Your experience</h2>
     {% for field in form %}
         <div class="mb-4">
             <label class="u-fw-600 u-d-block" for="{{ field.id_for_label }}">{{ field.label }}</label>

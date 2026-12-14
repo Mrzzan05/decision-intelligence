@@ -135,7 +135,7 @@
         {% if messages %}
             <div class="messages-stack" role="status" aria-live="polite">
                 {% for message in messages %}
-                    <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags %}{{ message.tags }}{% else %}info{% endif %}">
+                    <div class="alert alert-{% if message.level_tag == 'error' %}danger{% elif message.level_tag %}{{ message.level_tag }}{% else %}info{% endif %}">
                         <div class="alert-body">{{ message }}</div>
                         <button type="button" class="alert-dismiss" onclick="this.parentElement.remove()" aria-label="Dismiss notification">&times;</button>
                     </div>

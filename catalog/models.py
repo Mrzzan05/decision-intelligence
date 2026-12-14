@@ -208,7 +208,8 @@ class Product(TimeStampedModel):
             key = field_def["key"]
             raw_val = (self.specs or {}).get(key)
             unit = field_def.get("unit", "")
-            display_val = f"{raw_val} {unit}".strip() if raw_val is not None else "—"
+            has_val = raw_val is not None and str(raw_val).strip() != ""
+            display_val = f"{raw_val} {unit}".strip() if has_val else "—"
             normalized.append(
                 {
                     "key": key,

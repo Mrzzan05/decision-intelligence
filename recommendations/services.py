@@ -440,7 +440,10 @@ def build_category_comparison_matrix(
         higher_is_better = field_def.get("higher_is_better")
         group_name = field_def.get("group", "General")
 
-        raw_values = [(p.specs or {}).get(key) for p in enriched_products]
+        raw_values = [
+            None if (v := (p.specs or {}).get(key)) is None or str(v).strip() == "" else v
+            for p in enriched_products
+        ]
         all_none = all(v is None for v in raw_values)
         non_null_str = {str(v).strip().lower() for v in raw_values if v is not None}
         is_identical = len(enriched_products) >= 2 and (
@@ -460,8 +463,7 @@ def build_category_comparison_matrix(
             winner_val = max(numeric_vals) if higher_is_better else min(numeric_vals)
 
         cells = []
-        for p in enriched_products:
-            rv = (p.specs or {}).get(key)
+        for p, rv in zip(enriched_products, raw_values):
             disp = f"{rv} {unit}".strip() if rv is not None else "—"
             is_win = (
                 winner_val is not None

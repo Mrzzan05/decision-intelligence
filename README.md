@@ -214,7 +214,7 @@ erDiagram
 
 ---
 
-## 7. Automated Test Suite & Coverage Report (92 Tests, 95% Coverage)
+## 7. Automated Test Suite & Coverage Report (93 Tests, 95% Coverage)
 
 Run via `uv run coverage run manage.py test && uv run coverage report`:
 
@@ -227,9 +227,9 @@ accounts/models.py                                 33      2    94%
 accounts/views.py                                  64      4    94%
 catalog/admin.py                                   24      0   100%
 catalog/brand_logos.py                             17      0   100%
-catalog/managers.py                                34      2    94%
-catalog/models.py                                 149     19    87%
-catalog/views.py                                  117      5    96%
+catalog/managers.py                                35      2    94%
+catalog/models.py                                 150     19    87%
+catalog/views.py                                  123      4    97%
 core/management/commands/fetch_brand_logos.py      55      3    95%
 core/management/commands/seed_data.py             107      3    97%
 core/models.py                                      6      0   100%
@@ -238,14 +238,14 @@ journal/admin.py                                    9      0   100%
 journal/forms.py                                   13      1    92%
 journal/models.py                                  34      1    97%
 journal/views.py                                   64      4    94%
-recommendations/services.py                       251      6    98%
+recommendations/services.py                       250      6    98%
 recommendations/views.py                           43      7    84%
 reviews/admin.py                                   13      0   100%
 reviews/forms.py                                   13      0   100%
 reviews/models.py                                  37      2    95%
 reviews/views.py                                   53      2    96%
 -------------------------------------------------------------------
-TOTAL                                            1243     61    95%
+TOTAL                                            1250     60    95%
 ```
 
 ---

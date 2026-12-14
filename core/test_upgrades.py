@@ -303,4 +303,31 @@ class BugFixAndUpgradeTests(TestCase):
         out_resp = self.client.post(reverse("accounts:logout"), follow=True)
         self.assertContains(out_resp, "You have been signed out.")
 
+    def test_final_audit_edge_cases(self) -> None:
+        # 1) Out-of-range huge price is ignored cleanly (never triggers Postgres DataError)
+        resp = self.client.get(reverse("catalog:product_search"), {"min_price": "999999999999999999"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["min_price"], "")
+
+        # 2) Budget filter button preserves active search query
+        UserPreference.objects.create(user=self.user, default_budget=Decimal("1200.00"))
+        self.client.force_login(self.user)
+        search_resp = self.client.get(reverse("catalog:product_search"), {"q": "Brand1"})
+        self.assertIn("q=Brand1", search_resp.context["budget_filter_query"])
+        self.assertIn("max_price=1200", search_resp.context["budget_filter_query"])
+
+        # 3) Empty-string spec displays em-dash instead of blank
+        self.products[0].specs = {"ram_gb": 16, "optional_note": "   "}
+        self.products[0].save()
+        specs = {s["key"]: s["display_value"] for s in self.products[0].get_normalized_specs()}
+        self.assertEqual(specs["optional_note"], "—")
+
+        # 4) Category with unreviewed products hides empty all-zero radar chart
+        matrix_resp = self.client.get(
+            reverse("recommendations:category_recommendations", kwargs={"category_slug": self.laptops.slug})
+        )
+        self.assertEqual(matrix_resp.status_code, 200)
+        self.assertNotContains(matrix_resp, 'id="matrix_top3_chart"')
+
+
 

@@ -5,6 +5,9 @@ from django.db.models import Avg, Count, FloatField, Q
 from django.db.models.functions import Coalesce
 
 
+MAX_PRICE_DECIMAL = Decimal("99999999.99")
+
+
 def _to_finite_decimal(val: Decimal | float | str | None) -> Decimal | None:
     if val is None:
         return None
@@ -12,7 +15,7 @@ def _to_finite_decimal(val: Decimal | float | str | None) -> Decimal | None:
         d = val if isinstance(val, Decimal) else Decimal(str(val))
     except (InvalidOperation, ValueError, TypeError):
         return None
-    return d if d.is_finite() else None
+    return d if d.is_finite() and Decimal("0") <= d <= MAX_PRICE_DECIMAL else None
 
 
 class ProductQuerySet(models.QuerySet):

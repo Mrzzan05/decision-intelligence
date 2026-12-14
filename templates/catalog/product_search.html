@@ -11,7 +11,7 @@
         </p>
     </div>
     {% if user_budget and max_price != user_budget|floatformat:"-2" %}
-        <a href="?category={{ selected_category }}&amp;max_price={{ user_budget|floatformat:'-2' }}&amp;sort={{ sort }}" class="btn btn-outline btn-sm">
+        <a href="?{{ budget_filter_query }}" class="btn btn-outline btn-sm">
             <i data-lucide="wallet" class="icon-inline"></i>
             Filter within my budget (&dollar;{{ user_budget|floatformat:0 }})
         </a>
