@@ -5,41 +5,47 @@
 {% block content %}
 <div class="flex-between mb-5">
     <div>
-        <a href="{% url 'home' %}" class="text-muted"><i data-lucide="arrow-left" class="icon-inline"></i> Back to Categories</a>
-        <h1>{{ category.name }} Decision Matrix</h1>
+        <a href="{% url 'home' %}" class="text-muted text-sm"><i data-lucide="arrow-left" class="icon-inline"></i> Back to Categories</a>
+        <h1>{{ category.name }} &mdash; Decision Matrix</h1>
     </div>
-    <a href="{% url 'catalog:product_compare' %}" class="btn btn-outline">
-        <i data-lucide="git-compare" class="icon-inline"></i> Open Side-by-Side Compare
+    <a id="open_compare_link" href="{% url 'catalog:product_compare' %}{% if top_compare_query %}?{{ top_compare_query }}{% endif %}" class="btn btn-outline">
+        <i data-lucide="git-compare" class="icon-inline"></i> Compare Top Models Side-by-Side
     </a>
 </div>
 
 <div class="workspace-grid">
-    <aside class="card u-position-sticky u-top-space-3">
-        <div class="u-d-flex u-align-items-center u-gap-0-5rem u-mb-space-2">
-            <i data-lucide="award" class="icon-inline u-w-28px u-h-28px u-c-primary"></i>
-            <h3>1. Persona Presets</h3>
+    <aside class="card matrix-sidebar">
+        <div class="sidebar-section-head">
+            <h3><i data-lucide="sparkles" class="icon-inline icon-primary"></i> 1. Persona Presets</h3>
         </div>
-        <p class="text-muted u-fs-text-xs u-mb-space-3">
-            Click a persona to auto-configure weights or fine-tune sliders below.
+        <p class="text-muted text-xs mb-2">
+            Pick a preset to auto-configure weights or fine-tune sliders below.
         </p>
 
-        <div class="spec-pills u-mb-space-4">
+        <div class="preset-grid" id="persona_presets_bar">
             {% for preset in ui_presets %}
                 <button
                     type="button"
                     class="btn btn-outline btn-sm"
+                    data-preset-key="{{ preset.key }}"
                     data-preset-weights="{{ preset.weights_json }}"
                 >
-                    <i data-lucide="sparkles" class="icon-inline"></i> {{ preset.label }}
+                    {{ preset.label }}
                 </button>
             {% endfor %}
         </div>
 
-        <h3><i data-lucide="sliders-horizontal" class="icon-inline"></i> 2. Criteria Weights</h3>
-        <form class="u-mt-space-3" id="weights_form" method="get">
+        <div class="sidebar-section-head">
+            <h3><i data-lucide="sliders-horizontal" class="icon-inline icon-primary"></i> 2. Criteria Weights</h3>
+            <button type="button" class="btn btn-outline btn-sm" id="reset_weights_btn" onclick="resetWeightsToNeutral()" title="Reset all criteria weights to 5/10">
+                <i data-lucide="rotate-ccw" class="icon-inline"></i> Reset
+            </button>
+        </div>
+
+        <form id="weights_form" method="get" data-category-slug="{{ category.slug }}">
             {% for criterion in criteria_list %}
                 <div class="mb-4">
-                    <div class="flex-between u-fs-text-sm u-fw-600">
+                    <div class="flex-between text-sm u-fw-600">
                         <label for="weight_{{ criterion.id }}">{{ criterion.name }}</label>
                         <span id="val_{{ criterion.id }}" class="badge badge-primary">{{ criterion.current_weight|floatformat:0 }} / 10</span>
                     </div>
@@ -59,32 +65,35 @@
                 <button type="submit" class="btn btn-block">Recalculate</button>
             </noscript>
         </form>
-        <p id="live_status" class="text-muted u-fs-text-xs u-mt-space-2">
+        <p id="live_status" class="text-muted text-xs mt-2">
             <i data-lucide="zap" class="icon-inline"></i> Live recalculation active.
         </p>
     </aside>
 
     <section id="ranked_results_container">
         <script id="top3_chart_payload" type="application/json">{{ top3_chart_json|safe }}</script>
+        <span id="live_top_compare_href" data-href="{% url 'catalog:product_compare' %}{% if top_compare_query %}?{{ top_compare_query }}{% endif %}" hidden></span>
 
         {% if best_match %}
             <div class="card best-match-card">
                 <div class="flex-between">
-                    <div class="u-d-flex u-align-items-center u-gap-0-75rem">
+                    <div class="flex-row-gap-3">
                         <i data-lucide="award" class="icon-inline u-w-28px u-h-28px u-c-primary"></i>
                         <div>
-                            <span class="badge badge-success">★ #1 Best Match for Your Priorities — {{ best_match.match_percentage }}% Match</span>
-                            <h2 class="u-mt-space-1">
-                                <a href="{% url 'catalog:product_detail' best_match.slug %}">{{ best_match.brand }} {{ best_match.name }}</a>
+                            <span class="badge badge-success">
+                                &#9733; #1 Best Match for Your Priorities &mdash; {{ best_match.match_percentage }}% Match
+                            </span>
+                            <h2 class="mt-1">
+                                <a href="{% url 'catalog:product_detail' best_match.slug %}{% if query_string %}?{{ query_string }}{% endif %}">{{ best_match.brand }} {{ best_match.name }}</a>
                             </h2>
-                            <span class="text-muted u-fs-text-sm">
+                            <span class="text-muted text-sm">
                                 <i data-lucide="tag" class="icon-inline"></i> <strong>&dollar;{{ best_match.price }}</strong> &middot; {{ best_match.smart_summary.basis_text }}
                             </span>
                         </div>
                     </div>
                     <div class="u-ta-right">
                         <div class="u-fs-text-2xl u-fw-800 u-c-success">
-                            {{ best_match.weighted_score }} <span class="text-muted u-fs-text-sm">/ 10</span>
+                            {{ best_match.weighted_score }} <span class="text-muted text-sm">/ 10</span>
                         </div>
                     </div>
                 </div>
@@ -96,13 +105,15 @@
 
                 {% if best_match.dealbreakers %}
                     <div class="alert alert-warning">
-                        ⚠ Dealbreaker Notice: Scores below 6.0 on your high-priority criteria ({{ best_match.dealbreakers|join:", " }}).
+                        <div class="alert-body">
+                            Dealbreaker Notice: Scores below 6.0 on your high-priority criteria ({{ best_match.dealbreakers|join:", " }}).
+                        </div>
                     </div>
                 {% endif %}
 
                 <div class="flex-between">
                     <button type="button" class="btn btn-outline btn-sm" aria-pressed="false" data-compare-slug="{{ best_match.slug }}" data-compare-name="{{ best_match.brand }} {{ best_match.name }}" data-compare-category="{{ category.slug }}">
-                        <i data-lucide="plus-circle" class="icon-inline"></i> <span class="compare-label">Compare</span>
+                        <i data-lucide="scale" class="icon-inline"></i> <span class="compare-label">Compare</span>
                     </button>
                     <a href="{% url 'record_decision' best_match.slug %}{% if query_string %}?{{ query_string }}{% endif %}" class="btn">
                         <i data-lucide="bookmark-check" class="icon-inline"></i> Select &amp; Record in Journal
@@ -111,37 +122,39 @@
             </div>
         {% endif %}
 
+        {% if products and criteria_list %}
         <!-- Interactive Radar / Grouped Bar Chart for Top 3 Ranked Models -->
         <div class="chart-panel">
             <div class="flex-between mb-3">
                 <div>
-                    <h3><i data-lucide="radar" class="icon-inline"></i> Top 3 Contenders — Multi-Criteria Footprint</h3>
+                    <h3><i data-lucide="radar" class="icon-inline"></i> Top 3 Contenders &mdash; Multi-Criteria Footprint</h3>
                     <p class="text-muted text-xs">Hover over points to inspect exact benchmark scores across criteria.</p>
                 </div>
-                <div class="flex-row-gap-2">
-                    <button type="button" class="btn btn-outline btn-sm" onclick="switchMatrixChartType('radar')">Radar View</button>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="switchMatrixChartType('bar')">Grouped Bar View</button>
+                <div class="glass-segmented" role="group" aria-label="Chart type">
+                    <button type="button" class="glass-seg-btn is-active" id="matrix_btn_radar" onclick="switchMatrixChartType('radar')">Radar View</button>
+                    <button type="button" class="glass-seg-btn" id="matrix_btn_bar" onclick="switchMatrixChartType('bar')">Grouped Bar View</button>
                 </div>
             </div>
             <div class="chart-canvas-wrap">
                 <canvas id="matrix_top3_chart"></canvas>
             </div>
         </div>
+        {% endif %}
 
-        <h3 class="u-m-space-4-0-space-3-0">All Evaluated Models ({{ products|length }})</h3>
+        <h3 class="mt-4 mb-3">All Evaluated Models ({{ products|length }})</h3>
         {% for product in products %}
-            <div class="card rank-card {% if forloop.first %}rank-1{% endif %}">
+            <div class="card rank-card {% if forloop.first and product.has_sufficient_data %}rank-1{% endif %}">
                 <div class="flex-between">
                     <div>
                         {% if product.has_sufficient_data %}
                             <span class="badge {% if forloop.first %}badge-success{% else %}badge-primary{% endif %}">
-                                Rank #{{ forloop.counter }} — {{ product.match_percentage }}% Match
+                                Rank #{{ forloop.counter }} &mdash; {{ product.match_percentage }}% Match
                             </span>
                         {% else %}
                             <span class="badge badge-warning">Insufficient Data (0 reviews)</span>
                         {% endif %}
-                        <h3 class="u-mt-space-1">
-                            <a href="{% url 'catalog:product_detail' product.slug %}">{{ product.brand }} {{ product.name }}</a>
+                        <h3 class="mt-1">
+                            <a href="{% url 'catalog:product_detail' product.slug %}{% if query_string %}?{{ query_string }}{% endif %}">{{ product.brand }} {{ product.name }}</a>
                         </h3>
                         <span class="text-muted text-xs">
                             &dollar;{{ product.price }} &middot; {{ product.smart_summary.basis_text }}
@@ -169,12 +182,12 @@
 
                 <details>
                     <summary>Show Detailed Criteria &amp; Hardware Benchmarks</summary>
-                    <div class="grid-2 u-mt-space-3">
+                    <div class="grid-2 mt-3">
                         {% for item in product.criteria_breakdown %}
                             <div>
                                 <div class="flex-between text-muted text-xs">
-                                    <span>{% if item.is_subcriterion %}↳ {% endif %}{{ item.name }}</span>
-                                    <strong>{{ item.score|default:"—" }}/10</strong>
+                                    <span>{% if item.is_subcriterion %}&#8627; {% endif %}{{ item.name }}</span>
+                                    <strong>{% if item.score is None %}&mdash;{% else %}{{ item.score }}/10{% endif %}</strong>
                                 </div>
                                 <div class="score-bar-track u-h-5px">
                                     <div class="score-bar-fill" style="width: {{ item.percentage }}%;"></div>
@@ -182,25 +195,33 @@
                             </div>
                         {% endfor %}
                     </div>
-                    <div class="spec-pills u-mt-space-3">
+                    <div class="spec-pills mt-3">
                         {% for spec in product.get_normalized_specs %}
                             <span class="spec-pill"><i data-lucide="cpu" class="icon-inline"></i> <strong>{{ spec.label }}:</strong> {{ spec.display_value }}</span>
                         {% endfor %}
                     </div>
                 </details>
 
-                <div class="flex-between u-mt-space-3">
+                <div class="flex-between mt-3">
                     <div class="flex-row-gap-2">
                         <button type="button" class="btn btn-outline btn-sm" aria-pressed="false" data-compare-slug="{{ product.slug }}" data-compare-name="{{ product.brand }} {{ product.name }}" data-compare-category="{{ category.slug }}">
-                            <i data-lucide="plus" class="icon-inline"></i> <span class="compare-label">Compare</span>
+                            <i data-lucide="scale" class="icon-inline"></i> <span class="compare-label">Compare</span>
                         </button>
-                        <a href="{% url 'catalog:product_detail' product.slug %}" class="btn btn-outline btn-sm"><i data-lucide="info" class="icon-inline"></i> Details</a>
-                        <a href="{% url 'reviews:write_review' product.slug %}" class="btn btn-outline btn-sm"><i data-lucide="pen-line" class="icon-inline"></i> Rate</a>
+                        <a href="{% url 'catalog:product_detail' product.slug %}{% if query_string %}?{{ query_string }}{% endif %}" class="btn btn-outline btn-sm">
+                            <i data-lucide="info" class="icon-inline"></i> Details
+                        </a>
+                        <a href="{% url 'reviews:write_review' product.slug %}" class="btn btn-outline btn-sm">
+                            <i data-lucide="pen-line" class="icon-inline"></i> Rate
+                        </a>
                     </div>
                     <a href="{% url 'record_decision' product.slug %}{% if query_string %}?{{ query_string }}{% endif %}" class="btn btn-sm">
                         <i data-lucide="check" class="icon-inline"></i> Select &amp; Record
                     </a>
                 </div>
+            </div>
+        {% empty %}
+            <div class="card">
+                <p class="text-muted">No products in this category yet.</p>
             </div>
         {% endfor %}
     </section>
@@ -217,8 +238,13 @@
             (document.documentElement.getAttribute("data-theme") === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
         return {
             text: isDark ? "#cbd5e1" : "#334155",
-            grid: isDark ? "rgba(148, 163, 184, 0.2)" : "rgba(100, 116, 139, 0.2)",
+            grid: isDark ? "rgba(148, 163, 184, 0.2)" : "rgba(100, 116, 139, 0.2)"
         };
+    }
+
+    function syncChartToggleUI() {
+        document.getElementById("matrix_btn_radar")?.classList.toggle("is-active", currentMatrixChartType === "radar");
+        document.getElementById("matrix_btn_bar")?.classList.toggle("is-active", currentMatrixChartType === "bar");
     }
 
     function renderMatrixChart() {
@@ -242,7 +268,7 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                animation: { duration: 650, easing: "easeOutQuart" },
+                animation: { duration: 600, easing: "easeOutQuart" },
                 plugins: {
                     legend: { labels: { color: colors.text, font: { weight: "600" } } },
                     tooltip: { enabled: true }
@@ -262,6 +288,7 @@
                 }
             }
         });
+        syncChartToggleUI();
     }
 
     function switchMatrixChartType(type) {
@@ -271,14 +298,36 @@
 
     window.updateDecisionChartTheme = renderMatrixChart;
 
+    function clearActivePreset() {
+        document.querySelectorAll("[data-preset-weights]").forEach(function(b) {
+            b.classList.remove("is-active");
+        });
+    }
+
     function onSliderInput(inputEl, critId) {
-        document.getElementById("val_" + critId).innerText = inputEl.value + " / 10";
+        document.getElementById("val_" + critId).textContent = inputEl.value + " / 10";
+        clearActivePreset();
+        triggerLiveRankingUpdate();
+    }
+
+    function resetWeightsToNeutral() {
+        clearActivePreset();
+        document.querySelectorAll("#weights_form input[type='range']").forEach(function(el) {
+            el.value = 5;
+            const critId = el.id.replace("weight_", "");
+            const badge = document.getElementById("val_" + critId);
+            if (badge) badge.textContent = "5 / 10";
+        });
         triggerLiveRankingUpdate();
     }
 
     document.querySelectorAll("[data-preset-weights]").forEach(function(btn) {
         btn.addEventListener("click", function() {
-            try { applyPreset(JSON.parse(btn.dataset.presetWeights)); } catch (e) { /* ignore malformed preset */ }
+            try {
+                clearActivePreset();
+                btn.classList.add("is-active");
+                applyPreset(JSON.parse(btn.dataset.presetWeights));
+            } catch (e) { /* ignore malformed preset */ }
         });
     });
 
@@ -289,7 +338,7 @@
                 el.value = val;
                 const critId = inputName.replace("weight_", "");
                 const badge = document.getElementById("val_" + critId);
-                if (badge) badge.innerText = val + " / 10";
+                if (badge) badge.textContent = val + " / 10";
             }
         }
         triggerLiveRankingUpdate();
@@ -298,7 +347,7 @@
     function triggerLiveRankingUpdate() {
         clearTimeout(debounceTimer);
         const statusEl = document.getElementById("live_status");
-        if (statusEl) statusEl.textContent = "⏳ Recalculating live match scores...";
+        if (statusEl) statusEl.textContent = "Recalculating live match scores...";
 
         debounceTimer = setTimeout(function() {
             const form = document.getElementById("weights_form");
@@ -306,7 +355,13 @@
             const newUrl = window.location.pathname + "?" + params;
             window.history.replaceState({}, "", newUrl);
 
-            if (liveController) liveController.abort();   // drop stale responses
+            const trayItems = getTray();
+            if (trayItems.length > 0 && trayItems[0].category === form.dataset.categorySlug) {
+                localStorage.setItem("di_compare_weights", params);
+                renderCompareTray();
+            }
+
+            if (liveController) liveController.abort();
             liveController = new AbortController();
             fetch(newUrl, { signal: liveController.signal })
                 .then(function(r) {
@@ -319,15 +374,18 @@
                     const updatedResults = doc.getElementById("ranked_results_container");
                     if (updatedResults) {
                         document.getElementById("ranked_results_container").innerHTML = updatedResults.innerHTML;
+                        const updatedCompare = document.getElementById("live_top_compare_href")?.dataset.href;
+                        const topLink = document.getElementById("open_compare_link");
+                        if (updatedCompare && topLink) topLink.href = updatedCompare;
                         renderMatrixChart();
                         refreshLucideIcons();
                         renderCompareTray();
                     }
-                    if (statusEl) statusEl.textContent = "✓ Rankings & chart updated.";
+                    if (statusEl) statusEl.textContent = "Rankings & chart updated.";
                 })
                 .catch(function(err) {
                     if (err.name === "AbortError") return;
-                    if (statusEl) statusEl.textContent = "⚠ Could not refresh. Submit the form to retry.";
+                    if (statusEl) statusEl.textContent = "Could not refresh. Reload the page to retry.";
                 });
         }, 140);
     }

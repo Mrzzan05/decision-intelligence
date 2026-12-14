@@ -1,4 +1,6 @@
+from decimal import Decimal
 from django.contrib.auth.models import AbstractUser
+from django.core.validators import MinValueValidator
 from django.db import models
 
 from core.models import TimeStampedModel
@@ -54,6 +56,7 @@ class UserPreference(TimeStampedModel):
         decimal_places=2,
         null=True,
         blank=True,
+        validators=[MinValueValidator(Decimal("0.00"))],
         help_text="User's target maximum budget for product recommendations.",
     )
     theme_mode = models.CharField(

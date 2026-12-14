@@ -2,15 +2,17 @@
 
 ![CI](https://github.com/Mrzzan05/decision-intelligence/actions/workflows/ci.yml/badge.svg)
 
-A Multi-Criteria Decision Analysis (MCDA) web application built with **Django 6.1** and **PostgreSQL**. Users assign priority weights (`0..10`) or select persona presets to rank products, inspect RTINGS-style consensus summaries with top-rated reviewer highlights, compare models side-by-side (Apple/Baymard style) with interactive Chart.js Radar & Grouped Bar charts, and track pre-purchase expectations against post-purchase reality in a personal Decision Journal.
+A Multi-Criteria Decision Analysis (**MCDA**) buying-research web application built with **Django 6.1** and **PostgreSQL** (with zero-setup SQLite fallback). This platform is **not an online store** — it helps buyers make clearer, data-driven choices by assigning custom priority weights (`0..10`) or selecting persona presets, reading RTINGS-style consensus summaries, comparing up to 4 models side-by-side with interactive Chart.js Radar & Grouped Bar charts, and tracking pre-purchase expectations against post-purchase reality in a personal Decision Journal.
+
+The interface uses a lightweight **Liquid Glass** design system built with pure CSS and vanilla JavaScript (no React or JS build pipeline), with full Light/Dark/System themes and responsive layouts across mobile, tablet, and desktop.
 
 ---
 
-## 1. Prerequisites & PostgreSQL Database Setup
+## 1. Prerequisites & Database Setup (PostgreSQL or SQLite)
 
-Dependencies are managed via **`pyproject.toml` and `uv.lock`** (single source of truth). Ensure **PostgreSQL 15+** and **`uv`** are installed.
+Dependencies are managed via **`pyproject.toml` and `uv.lock`** (single source of truth). Ensure **Python 3.12+** and **`uv`** are installed.
 
-Before running migrations or the test suite, create a PostgreSQL role with **`CREATEDB`** permission (required by Django's test runner to create `test_decision_intelligence`):
+- **PostgreSQL 15+ (Recommended / Production & CI):** Create a role with **`CREATEDB`** permission (required by Django's test runner to create `test_decision_intelligence`):
 
 ```sql
 -- Run inside psql as superuser (postgres):
@@ -19,25 +21,27 @@ CREATE DATABASE decision_intelligence OWNER di_user;
 GRANT ALL PRIVILEGES ON DATABASE decision_intelligence TO di_user;
 ```
 
+- **SQLite (Optional zero-setup fallback):** Leave `DATABASE_URL` unset (or set `DATABASE_URL=sqlite:///db.sqlite3`) in `.env` to run locally without installing PostgreSQL.
+
 ---
 
-## 2. Quick Start & Installation (`uv` + PostgreSQL)
+## 2. Quick Start & Installation
 
 ```bash
-# 1. Copy environment template and set DATABASE_URL
+# 1. Copy environment template and set DATABASE_URL (PostgreSQL or SQLite)
 cp .env.example .env
 
 # 2. Install locked dependencies via uv
 uv sync
 
-# 3. Apply PostgreSQL migrations
+# 3. Apply database migrations
 uv run python manage.py migrate
 
-# 4. Seed demo catalog (20 Laptops & Smartphones across 11 brands, 100 synthetic demo reviews)
+# 4. Seed demo catalog (4 categories, 40 real-world models across Laptops, Smartphones, Headphones & Tablets, 200 demo reviews)
 # Note: seed_data only runs when DEBUG=True (or with --force) and is strictly for local demo use.
 uv run python manage.py seed_data
 
-# 5. Run the 61 automated tests (with optional coverage)
+# 5. Run the automated test suite (with optional coverage)
 uv run python manage.py test
 
 # 6. Launch development server
@@ -163,15 +167,15 @@ erDiagram
 
 | URL Pattern | View / Handler | Name | HTTP Verbs | Auth | Description |
 |---|---|---|---|---|---|
-| `/` | `core.views.home_view` | `home` | `GET` | No | Landing page with category overview |
+| `/` | `core.views.home_view` | `home` | `GET` | No | Landing page with 4 categories & dynamic comparison shortcut |
 | `/accounts/login/` | `UserLoginView` | `accounts:login` | `GET, POST` | No | Email authentication |
 | `/accounts/logout/` | `UserLogoutView` | `accounts:logout` | `POST` | Yes | Session termination (GET returns 405) |
 | `/accounts/signup/` | `signup_view` | `accounts:signup` | `GET, POST` | No | Registration & `UserPreference` init |
 | `/accounts/profile/` | `profile_view` | `accounts:profile` | `GET, POST` | Yes | Profile, preferred category, budget & theme |
 | `/accounts/theme/` | `update_theme_preference_view` | `accounts:update_theme` | `POST` | No | Persists `system`/`light`/`dark` theme mode |
-| `/catalog/` | `product_search_view` | `catalog:product_search` | `GET` | No | Search, category/price/score filters, sorting & pagination |
+| `/catalog/` | `product_search_view` | `catalog:product_search` | `GET` | No | Search, category/price/score/budget filters, sorting & pagination |
 | `/catalog/compare/` | `product_compare_view` | `catalog:product_compare` | `GET` | No | 4-slot comparison matrix + Radar/Bar charts |
-| `/catalog/product/<slug>/` | `product_detail_view` | `catalog:product_detail` | `GET` | No | Product profile, criteria bars & reviews |
+| `/catalog/product/<slug>/` | `product_detail_view` | `catalog:product_detail` | `GET` | No | Product profile, criteria bars & paginated reviews |
 | `/catalog/product/<slug>/save/` | `toggle_saved_product_view` | `catalog:toggle_saved_product` | `POST` | Yes | Bookmark toggle (`url_has_allowed_host_and_scheme` guarded) |
 | `/reviews/<slug>/write/` | `create_or_update_review_view` | `reviews:write_review` | `GET, POST` | Yes | Structured per-criteria review + pros/cons |
 | `/reviews/<slug>/delete/` | `delete_review_view` | `reviews:delete_review` | `POST` | Yes | Owner-only review deletion |
@@ -181,6 +185,7 @@ erDiagram
 | `/journal/` | `journal_list_view` | `journal_list` | `GET` | Yes | Personal Decision Journal (Expectation vs Reality) |
 | `/journal/record/<slug>/` | `record_decision_view` | `record_decision` | `GET, POST` | Yes | Record decision with `weights_snapshot` |
 | `/journal/update/<id>/` | `update_decision_experience_view` | `update_decision` | `GET, POST` | Yes | Log post-purchase satisfaction & experience |
+| `/journal/delete/<id>/` | `delete_decision_view` | `delete_decision` | `POST` | Yes | Owner-only deletion of a journal entry |
 
 ---
 
@@ -190,7 +195,8 @@ erDiagram
 |---|---|---|---|
 | Authentication & Preferences | Email login, signup, POST logout, profile, preferred category, budget, 3-state dark mode | `accounts/models.py`, `accounts/views.py` | `accounts/tests.py`, `core/tests.py` |
 | Product & Schema Management | Relational `Product` + JSONB `specs` validated against `Category.spec_schema` | `catalog/models.py`, `catalog/admin.py` | `catalog/tests.py`, `core/tests.py` |
-| Structured Reviews (CRUD) | 1..10 per-criteria sliders, written `pros`/`cons`, owner edit/delete | `reviews/models.py`, `reviews/views.py` | `reviews/tests.py`, `reviews/test_ui.py` |
+| Structured Reviews (CRUD) | 1..10 hierarchical per-criteria ratings, written `pros`/`cons`, owner edit/delete | `reviews/models.py`, `reviews/views.py` | `reviews/tests.py`, `reviews/test_ui.py` |
+| Liquid Glass & Responsive UI | Pure-CSS Liquid Glass surfaces, 3-state theme, mobile navigation & responsive grids | `static/css/main.css`, `static/js/liquid-glass.js` | `core/test_upgrades.py` |
 | Search, Filter, Sort & Pagination | Keyword, category, finite price range, min score, 4 sort modes, paginator | `catalog/managers.py`, `catalog/views.py` | `catalog/tests.py`, `core/tests.py` |
 | Side-by-Side Comparison | Dynamic category tabs, 4-slot brand/model modal, identical-row hiding, Radar/Bar charts | `recommendations/services.py`, `templates/catalog/product_compare.html` | `catalog/tests.py`, `catalog/test_ui.py` |
 | Personalized Match Score | Weighted MCDA in constant 3 SQL queries, dealbreaker penalty, insufficient-data handling | `recommendations/services.py` | `recommendations/tests.py`, `recommendations/test_ui.py` |
@@ -208,34 +214,38 @@ erDiagram
 
 ---
 
-## 7. Automated Test Suite & Coverage Report (61 Tests, 94% Coverage)
+## 7. Automated Test Suite & Coverage Report (92 Tests, 95% Coverage)
 
 Run via `uv run coverage run manage.py test && uv run coverage report`:
 
 ```text
-Name                                    Stmts   Miss  Cover
------------------------------------------------------------
-accounts/admin.py                          14      0   100%
-accounts/forms.py                          20      0   100%
-accounts/models.py                         31      2    94%
-accounts/views.py                          56     13    77%
-catalog/admin.py                           24      0   100%
-catalog/managers.py                        34      2    94%
-catalog/models.py                          92     11    88%
-catalog/views.py                           81      3    96%
-core/management/commands/seed_data.py      70      3    96%
-core/models.py                              6      0   100%
-core/views.py                              10      0   100%
-journal/forms.py                           12      1    92%
-journal/models.py                          34      1    97%
-journal/views.py                           50      4    92%
-recommendations/services.py               254      8    97%
-recommendations/views.py                   33      5    85%
-reviews/forms.py                           12      0   100%
-reviews/models.py                          37      2    95%
-reviews/views.py                           48      1    98%
------------------------------------------------------------
-TOTAL                                     986     56    94%
+Name                                            Stmts   Miss  Cover
+-------------------------------------------------------------------
+accounts/admin.py                                  14      0   100%
+accounts/forms.py                                  22      0   100%
+accounts/models.py                                 33      2    94%
+accounts/views.py                                  64      4    94%
+catalog/admin.py                                   24      0   100%
+catalog/brand_logos.py                             17      0   100%
+catalog/managers.py                                34      2    94%
+catalog/models.py                                 149     19    87%
+catalog/views.py                                  117      5    96%
+core/management/commands/fetch_brand_logos.py      55      3    95%
+core/management/commands/seed_data.py             107      3    97%
+core/models.py                                      6      0   100%
+core/views.py                                      22      0   100%
+journal/admin.py                                    9      0   100%
+journal/forms.py                                   13      1    92%
+journal/models.py                                  34      1    97%
+journal/views.py                                   64      4    94%
+recommendations/services.py                       251      6    98%
+recommendations/views.py                           43      7    84%
+reviews/admin.py                                   13      0   100%
+reviews/forms.py                                   13      0   100%
+reviews/models.py                                  37      2    95%
+reviews/views.py                                   53      2    96%
+-------------------------------------------------------------------
+TOTAL                                            1243     61    95%
 ```
 
 ---

@@ -36,7 +36,11 @@ class Review(TimeStampedModel):
             models.UniqueConstraint(
                 fields=["user", "product"],
                 name="unique_user_product_review",
-            )
+            ),
+            models.CheckConstraint(
+                condition=Q(overall_rating__gte=1) & Q(overall_rating__lte=10),
+                name="review_overall_rating_between_1_and_10",
+            ),
         ]
 
     def __str__(self) -> str:

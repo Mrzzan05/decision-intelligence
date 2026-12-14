@@ -1,9 +1,10 @@
-from django.views.decorators.http import require_POST
+from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
 
 from accounts.forms import (
     CustomUserCreationForm,
@@ -19,9 +20,18 @@ class UserLoginView(LoginView):
     authentication_form = EmailAuthenticationForm
     redirect_authenticated_user = True
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, f"Welcome back, {self.request.user.display_name}!")
+        return response
+
 
 class UserLogoutView(LogoutView):
     next_page = "home"
+
+    def post(self, request, *args, **kwargs):
+        messages.info(request, "You have been signed out.")
+        return super().post(request, *args, **kwargs)
 
 
 def signup_view(request: HttpRequest) -> HttpResponse:
@@ -34,6 +44,7 @@ def signup_view(request: HttpRequest) -> HttpResponse:
             user = form.save()
             UserPreference.objects.get_or_create(user=user)
             login(request, user)
+            messages.success(request, "Account created! Welcome to Decision Intelligence.")
             return redirect("home")
     else:
         form = CustomUserCreationForm()
@@ -53,6 +64,7 @@ def profile_view(request: HttpRequest) -> HttpResponse:
             pref_obj = pref_form.save(commit=False)
             pref_obj.dark_mode = pref_obj.theme_mode == UserPreference.THEME_DARK
             pref_obj.save()
+            messages.success(request, "Your profile and preferences have been saved.")
             return redirect("accounts:profile")
     else:
         user_form = UserProfileForm(instance=request.user)
@@ -71,9 +83,6 @@ def update_theme_preference_view(request: HttpRequest) -> JsonResponse:
     Persist the user's selected theme_mode ('system', 'light', 'dark')
     into UserPreference when authenticated so DB and UI stay in sync.
     """
-    if request.method != "POST":
-        return JsonResponse({"error": "Method not allowed"}, status=405)
-
     mode = request.POST.get("theme_mode", "").strip().lower()
     valid_modes = {
         UserPreference.THEME_SYSTEM,
@@ -90,3 +99,5 @@ def update_theme_preference_view(request: HttpRequest) -> JsonResponse:
         pref.save(update_fields=["theme_mode", "dark_mode", "updated_at"])
 
     return JsonResponse({"status": "ok", "theme_mode": mode})
+
+

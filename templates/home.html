@@ -1,40 +1,36 @@
 {% extends "base.html" %}
 
-{% block title %}Dashboard — Decision Intelligence Platform{% endblock %}
+{% block title %}Home — Decision Intelligence Platform{% endblock %}
 
 {% block content %}
 <section class="hero">
-    <div class="flex-between">
-        <div class="u-maxw-760px">
-            <span class="badge badge-primary u-mb-space-2">
-                <i data-lucide="cpu" class="icon-inline"></i> Multi-Criteria Decision Support System (MCDA)
-            </span>
-            <h1>Benchmark-Driven Decision Intelligence</h1>
-            <p>
-                Tell us what matters to you, see which products fit those priorities, and understand the trade-offs. Demo catalog: specifications are approximate and review scores are sample data.
-            </p>
-            <div class="spec-pills mt-4">
-                <span class="badge badge-primary"><i data-lucide="package" class="icon-inline"></i> {{ total_products }} Products</span>
-                <span class="badge badge-primary"><i data-lucide="message-square-quote" class="icon-inline"></i> {{ total_reviews }} Reviews</span>
-                <span class="badge badge-success"><i data-lucide="check-circle-2" class="icon-inline"></i> {{ total_decisions }} Logged Decisions</span>
-            </div>
-        </div>
-        <div>
-            <i data-lucide="award" class="icon-inline u-w-28px u-h-28px u-c-primary"></i>
-        </div>
+    <span class="badge badge-primary mb-3">
+        <i data-lucide="cpu" class="icon-inline"></i> Multi-Criteria Buying Decision Assistant (MCDA)
+    </span>
+    <h1>Smarter Buying Decisions, Powered by Your Priorities</h1>
+    <p>
+        Not a store &mdash; a decision support platform that makes choosing the right tech effortless. Weight what matters most to you, inspect trade-offs side by side, and log how real ownership compares to expectations.
+    </p>
+    <div class="spec-pills mt-4 mb-0">
+        <span class="badge badge-primary"><i data-lucide="package" class="icon-inline"></i> {{ total_products }} Products</span>
+        <span class="badge badge-primary"><i data-lucide="message-square-quote" class="icon-inline"></i> {{ total_reviews }} Reviews</span>
+        <span class="badge badge-success"><i data-lucide="check-circle-2" class="icon-inline"></i> {{ total_decisions }} Logged Decisions</span>
     </div>
 </section>
 
 <div class="flex-between mb-4">
     <h2><i data-lucide="compass" class="icon-inline"></i> Select a Category to Launch the Decision Matrix</h2>
-    <a href="{% url 'catalog:product_compare' %}?p=lenovo-loq-15irh8&amp;p=macbook-air-m3&amp;p=asus-rog-zephyrus-g14-2024" class="btn btn-outline btn-sm">
-        <i data-lucide="radar" class="icon-inline"></i> Try Live 3-Laptop Radar Comparison →
-    </a>
+    {% if sample_compare_query %}
+        <a href="{% url 'catalog:product_compare' %}?{{ sample_compare_query }}" class="btn btn-outline btn-sm">
+            <i data-lucide="radar" class="icon-inline"></i>
+            Try Live {{ sample_compare_count }}-Model Radar Comparison ({{ sample_compare_category.name }}) &rarr;
+        </a>
+    {% endif %}
 </div>
 
 <div class="grid-2">
     {% for category in categories %}
-        <div class="card u-d-flex u-flex-direction-column u-justify-content-space-between">
+        <div class="card flex-col-between mb-0">
             <div>
                 <div class="flex-between">
                     <span class="badge badge-primary">
@@ -42,16 +38,18 @@
                     </span>
                     <span class="spec-pill">{{ category.product_count }} Models</span>
                 </div>
-                <h3 class="u-fs-text-xl u-m-space-3-0-space-2-0">{{ category.name }}</h3>
-                <p class="text-muted u-fs-text-sm u-mb-space-4">
+                <h3 class="text-xl mt-3 mb-2">{{ category.name }}</h3>
+                <p class="text-muted text-sm mb-4">
                     Evaluate {{ category.product_count }} real-world models across {{ category.criteria_count }} decision criteria weighted by your own priorities.
                 </p>
             </div>
-            <div class="u-d-flex u-gap-space-3">
-                <a href="{% url 'recommendations:category_recommendations' category.slug %}" class="btn btn-block">
-                    <i data-lucide="sliders-horizontal" class="icon-inline"></i> Launch {{ category.name }} Matrix →
-                </a>
-            </div>
+            <a href="{% url 'recommendations:category_recommendations' category.slug %}" class="btn btn-block">
+                <i data-lucide="sliders-horizontal" class="icon-inline"></i> Launch {{ category.name }} Matrix &rarr;
+            </a>
+        </div>
+    {% empty %}
+        <div class="card">
+            <p class="text-muted">No categories available yet. Add categories in the Django Admin or run the seed command.</p>
         </div>
     {% endfor %}
 </div>

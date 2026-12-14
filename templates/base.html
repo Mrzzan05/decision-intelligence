@@ -5,11 +5,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Decision Intelligence Platform{% endblock %}</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M9 17l5 5 9-12' stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M9 17l5 5 9-12' stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <meta name="theme-color" content="#0f172a">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
     <script>document.documentElement.classList.add("js");</script>
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
-    <!-- Lucide vector icons (animated via CSS) and Chart.js 4 - both vendored in static/vendor -->
+    <!-- Lucide vector icons and Chart.js 4 - vendored locally in static/vendor -->
     <script src="{% static 'vendor/lucide.min.js' %}"></script>
     <script src="{% static 'vendor/chart.umd.min.js' %}"></script>
     <script>
@@ -38,7 +41,7 @@
                     method: "POST",
                     headers: { "X-CSRFToken": csrfToken, "Content-Type": "application/x-www-form-urlencoded" },
                     body: body.toString()
-                });
+                }).catch(function() {});
             }
         }
 
@@ -65,43 +68,81 @@
         }
     </script>
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
     <a href="#main-content" class="skip-link">Skip to main content</a>
     <form class="sr-only-form">{% csrf_token %}</form>
-    <nav class="navbar">
-        <a href="{% url 'home' %}" class="brand">
-            <i data-lucide="award" class="icon-inline brand-icon"></i>
-            <span>Decision Intelligence</span>
-        </a>
-        <button type="button" class="nav-toggle" id="nav_toggle" aria-expanded="false" aria-controls="nav_links" aria-label="Toggle navigation menu">
-            <i data-lucide="menu" class="icon-inline"></i>
-        </button>
-        <div class="nav-links" id="nav_links">
-            <a href="{% url 'home' %}"><i data-lucide="layers" class="icon-inline"></i> Categories</a>
-            <a href="{% url 'catalog:product_search' %}"><i data-lucide="search" class="icon-inline"></i> Search &amp; Filter</a>
-            <a href="{% url 'catalog:product_compare' %}"><i data-lucide="git-compare" class="icon-inline"></i> Compare</a>
-            {% if user.is_authenticated %}
-                <a href="{% url 'dashboard' %}"><i data-lucide="bar-chart-3" class="icon-inline"></i> Dashboard</a>
-                <a href="{% url 'journal_list' %}"><i data-lucide="book-open-check" class="icon-inline"></i> Journal</a>
-                <a href="{% url 'accounts:profile' %}"><i data-lucide="user-check" class="icon-inline"></i> {{ user.display_name }}</a>
-                <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-outline btn-sm btn-nav-signout">Sign Out</button>
-                </form>
-            {% else %}
-                <a href="{% url 'accounts:login' %}"><i data-lucide="log-in" class="icon-inline"></i> Sign In</a>
-                <a href="{% url 'accounts:signup' %}" class="btn btn-sm">Sign Up</a>
-            {% endif %}
 
-            <button type="button" class="theme-toggle" id="theme_toggle" onclick="cycleThemeMode()" aria-label="Theme: System (click to change)" title="Theme: System (click to change)">
-                <i data-lucide="monitor" class="icon-inline theme-icon theme-icon-system"></i>
-                <i data-lucide="sun" class="icon-inline theme-icon theme-icon-light"></i>
-                <i data-lucide="moon" class="icon-inline theme-icon theme-icon-dark"></i>
+    {% with active_view=request.resolver_match.view_name %}
+    <div class="navbar-wrap">
+        <nav class="navbar" aria-label="Primary navigation">
+            <a href="{% url 'home' %}" class="brand">
+                <i data-lucide="award" class="icon-inline brand-icon"></i>
+                <span>Decision Intelligence</span>
+            </a>
+            <button type="button" class="nav-toggle" id="nav_toggle" aria-expanded="false" aria-controls="nav_links" aria-label="Toggle navigation menu">
+                <i data-lucide="menu" class="icon-inline"></i>
             </button>
-        </div>
-    </nav>
+            <div class="nav-links" id="nav_links">
+                <a href="{% url 'home' %}" {% if active_view == 'home' or active_view == 'recommendations:category_recommendations' %}class="nav-active" aria-current="page"{% endif %}>
+                    <i data-lucide="layers" class="icon-inline"></i> Categories
+                </a>
+                <a href="{% url 'catalog:product_search' %}" {% if active_view == 'catalog:product_search' or active_view == 'catalog:product_detail' %}class="nav-active" aria-current="page"{% endif %}>
+                    <i data-lucide="search" class="icon-inline"></i> Search &amp; Filter
+                </a>
+                <a href="{% url 'catalog:product_compare' %}" {% if active_view == 'catalog:product_compare' %}class="nav-active" aria-current="page"{% endif %}>
+                    <i data-lucide="git-compare" class="icon-inline"></i> Compare
+                </a>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'dashboard' %}" {% if active_view == 'dashboard' %}class="nav-active" aria-current="page"{% endif %}>
+                        <i data-lucide="bar-chart-3" class="icon-inline"></i> Dashboard
+                    </a>
+                    <a href="{% url 'journal_list' %}" {% if active_view == 'journal_list' or active_view == 'record_decision' or active_view == 'update_decision' %}class="nav-active" aria-current="page"{% endif %}>
+                        <i data-lucide="book-open-check" class="icon-inline"></i> Journal
+                    </a>
+                    <a href="{% url 'accounts:profile' %}" class="nav-user-link {% if active_view == 'accounts:profile' %}nav-active{% endif %}" {% if active_view == 'accounts:profile' %}aria-current="page"{% endif %} title="{{ user.display_name }}">
+                        <i data-lucide="user-check" class="icon-inline"></i> {{ user.display_name }}
+                    </a>
+                    <div class="nav-controls">
+                        <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline btn-sm btn-nav-signout">Sign Out</button>
+                        </form>
+                        <button type="button" class="theme-toggle" id="theme_toggle" onclick="cycleThemeMode()" aria-label="Theme: System (click to change)" title="Theme: System (click to change)">
+                            <i data-lucide="monitor" class="icon-inline theme-icon theme-icon-system"></i>
+                            <i data-lucide="sun" class="icon-inline theme-icon theme-icon-light"></i>
+                            <i data-lucide="moon" class="icon-inline theme-icon theme-icon-dark"></i>
+                        </button>
+                    </div>
+                {% else %}
+                    <a href="{% url 'accounts:login' %}" {% if active_view == 'accounts:login' %}class="nav-active" aria-current="page"{% endif %}>
+                        <i data-lucide="log-in" class="icon-inline"></i> Sign In
+                    </a>
+                    <div class="nav-controls">
+                        <a href="{% url 'accounts:signup' %}" class="btn btn-sm">Sign Up</a>
+                        <button type="button" class="theme-toggle" id="theme_toggle" onclick="cycleThemeMode()" aria-label="Theme: System (click to change)" title="Theme: System (click to change)">
+                            <i data-lucide="monitor" class="icon-inline theme-icon theme-icon-system"></i>
+                            <i data-lucide="sun" class="icon-inline theme-icon theme-icon-light"></i>
+                            <i data-lucide="moon" class="icon-inline theme-icon theme-icon-dark"></i>
+                        </button>
+                    </div>
+                {% endif %}
+            </div>
+        </nav>
+    </div>
+    {% endwith %}
 
     <main id="main-content" class="container">
+        {% if messages %}
+            <div class="messages-stack" role="status" aria-live="polite">
+                {% for message in messages %}
+                    <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags %}{{ message.tags }}{% else %}info{% endif %}">
+                        <div class="alert-body">{{ message }}</div>
+                        <button type="button" class="alert-dismiss" onclick="this.parentElement.remove()" aria-label="Dismiss notification">&times;</button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
         <div id="compare_tray" class="compare-tray">
             <div>
                 <strong><i data-lucide="scale" class="icon-inline"></i> Comparison Tray (<span id="tray_count">0</span>/4):</strong>
@@ -109,13 +150,18 @@
             </div>
             <div class="flex-row-gap-2">
                 <button type="button" class="btn btn-outline btn-sm" onclick="clearCompareTray()">Clear</button>
-                <a id="tray_launch_link" href="{% url 'catalog:product_compare' %}" class="btn btn-sm">Compare Now →</a>
+                <a id="tray_launch_link" href="{% url 'catalog:product_compare' %}" class="btn btn-sm">Compare Now &rarr;</a>
             </div>
         </div>
 
         {% block content %}{% endblock %}
     </main>
 
+    <footer class="footer-note">
+        Decision Intelligence is a buying-research &amp; multi-criteria comparison assistant &mdash; not an online store. Demo specifications and review scores are provided for academic demonstration.
+    </footer>
+
+    <script src="{% static 'js/liquid-glass.js' %}"></script>
     <script>
         updateThemeToggleLabel();
 
@@ -128,7 +174,6 @@
             if (items.length === 0) localStorage.removeItem("di_compare_weights");
             renderCompareTray();
         }
-        // Carry the user's priority sliders (?weight_<id>=..) into the comparison page.
         function currentWeightsQuery() {
             const out = [];
             new URLSearchParams(window.location.search).forEach(function(v, k) {
@@ -145,6 +190,7 @@
                 if (items.length > 0 && items[0].category !== categorySlug) {
                     if (!confirm("Comparison works within the same category. Replace current tray with " + name + "?")) return;
                     items = [];
+                    localStorage.removeItem("di_compare_weights");
                 }
                 if (items.length >= 4) {
                     alert("You can compare up to 4 products at a time.");
@@ -182,7 +228,7 @@
             items.forEach(function(i) {
                 const pill = document.createElement("span");
                 pill.className = "spec-pill";
-                pill.textContent = i.name;   // textContent: product names are never parsed as HTML
+                pill.textContent = i.name;
                 holder.appendChild(pill);
             });
             let query = items.map(function(i) { return "p=" + encodeURIComponent(i.slug); }).join("&");

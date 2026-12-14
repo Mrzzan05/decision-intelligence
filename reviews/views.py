@@ -1,10 +1,11 @@
-from django.views.decorators.http import require_POST
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
-from catalog.models import Product
+from catalog.models import Product, order_criteria_tree
 from reviews.forms import ReviewForm
 from reviews.models import Review, ReviewScore
 
@@ -18,7 +19,9 @@ def create_or_update_review_view(
         Product.objects.select_related("category"),
         slug=product_slug,
     )
-    criteria_list = list(product.category.criteria.select_related("parent").all())
+    criteria_list = order_criteria_tree(
+        product.category.criteria.select_related("parent").all()
+    )
     existing_review = Review.objects.filter(
         user=request.user, product=product
     ).first()
@@ -60,6 +63,10 @@ def create_or_update_review_view(
                         criteria=crit,
                         defaults={"score": parsed_scores[crit.id]},
                     )
+            if existing_review:
+                messages.success(request, f"Your review for {product} has been updated.")
+            else:
+                messages.success(request, f"Thank you! Your review for {product} has been saved.")
             return redirect("catalog:product_detail", product_slug=product.slug)
     else:
         form = ReviewForm(instance=existing_review)
@@ -79,6 +86,9 @@ def create_or_update_review_view(
 @require_POST
 def delete_review_view(request: HttpRequest, product_slug: str) -> HttpResponse:
     product = get_object_or_404(Product, slug=product_slug)
-    if request.method == "POST":
-        Review.objects.filter(user=request.user, product=product).delete()
+    deleted_count, _ = Review.objects.filter(user=request.user, product=product).delete()
+    if deleted_count:
+        messages.info(request, f"Your review for {product} has been deleted.")
     return redirect("catalog:product_detail", product_slug=product.slug)
+
+

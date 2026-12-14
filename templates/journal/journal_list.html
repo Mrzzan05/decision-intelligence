@@ -3,12 +3,14 @@
 {% block title %}My Decision Journal{% endblock %}
 
 {% block content %}
-<div class="flex-between u-mb-1-5rem">
+<div class="flex-between mb-5">
     <div>
-        <h1>My Decision Journal (Expectation vs. Reality)</h1>
+        <h1><i data-lucide="book-open-check" class="icon-inline"></i> My Decision Journal (Expectation vs. Reality)</h1>
         <p class="text-muted">Track pre-purchase expectations against real post-purchase experience.</p>
     </div>
-    <a href="{% url 'home' %}" class="btn">+ New Decision Analysis</a>
+    <a href="{% url 'home' %}" class="btn">
+        <i data-lucide="plus" class="icon-inline"></i> New Decision Analysis
+    </a>
 </div>
 
 {% for entry in entries %}
@@ -16,34 +18,50 @@
         <div class="flex-between">
             <div>
                 <span class="badge badge-primary">{{ entry.category.name }}</span>
-                <h3 class="u-d-inline u-ml-0-5rem">{{ entry.chosen_product }}</h3>
+                <h3 class="u-d-inline ml-2">
+                    <a href="{% url 'catalog:product_detail' entry.chosen_product.slug %}">{{ entry.chosen_product }}</a>
+                </h3>
             </div>
-            <span class="text-muted">{{ entry.created_at|date:"M d, Y" }}</span>
+            <span class="text-muted text-sm">{{ entry.created_at|date:"M d, Y" }}</span>
         </div>
 
-        <p class="u-mt-0-75rem"><strong>Rationale:</strong> {{ entry.rationale }}</p>
+        <p class="mt-3"><strong>Rationale:</strong> {{ entry.rationale }}</p>
 
-        <div class="grid-2 u-mt-0-75rem">
+        <div class="grid-2 mt-3">
             <div class="summary-box">
-                <strong><i data-lucide="target" class="icon-inline"></i> Pre-purchase expectation ({% if entry.expected_rating %}{{ entry.expected_rating }}/10{% else %}not set{% endif %})</strong>
-                <p>{{ entry.expected_outcome|default:"Not recorded yet." }}</p>
+                <strong>
+                    <i data-lucide="target" class="icon-inline"></i>
+                    Pre-purchase expectation ({% if entry.expected_rating %}{{ entry.expected_rating }}/10{% else %}not set{% endif %})
+                </strong>
+                <p class="mt-1">{{ entry.expected_outcome|default:"Not recorded yet." }}</p>
             </div>
             <div class="summary-box">
-                <strong><i data-lucide="telescope" class="icon-inline"></i> Post-purchase reality ({% if entry.satisfaction_rating %}{{ entry.satisfaction_rating }}/10{% else %}pending{% endif %})</strong>
-                <p>{% if entry.actual_experience %}{{ entry.actual_experience }}{% elif entry.satisfaction_rating %}No written notes yet.{% else %}Update this after using the product for a few weeks/months.{% endif %}</p>
+                <strong>
+                    <i data-lucide="telescope" class="icon-inline"></i>
+                    Post-purchase reality ({% if entry.satisfaction_rating %}{{ entry.satisfaction_rating }}/10{% else %}pending{% endif %})
+                </strong>
+                <p class="mt-1">
+                    {% if entry.actual_experience %}
+                        {{ entry.actual_experience }}
+                    {% elif entry.satisfaction_rating %}
+                        No written notes yet.
+                    {% else %}
+                        Update this after using the product for a few weeks/months.
+                    {% endif %}
+                </p>
             </div>
         </div>
 
         {% if entry.weights_snapshot %}
-            <p class="text-muted text-xs u-mt-0-75rem">Your priorities when you decided (0&ndash;10):</p>
+            <p class="text-muted text-xs mt-3">Your priorities when you decided (0&ndash;10):</p>
             <div class="spec-pills">
                 {% for crit_name, w_val in entry.weights_snapshot.items %}
-                    <span class="spec-pill">{{ crit_name }}: <strong>{{ w_val }}/10</strong></span>
+                    <span class="spec-pill">{{ crit_name }}: <strong>{{ w_val|floatformat:0 }}/10</strong></span>
                 {% endfor %}
             </div>
         {% endif %}
 
-        <div class="flex-between u-mt-0-75rem">
+        <div class="flex-between mt-3">
             <div>
                 {% if entry.expectation_gap is not None %}
                     <span class="badge {% if entry.expectation_gap >= 0 %}badge-success{% else %}badge-warning{% endif %}">
@@ -51,10 +69,22 @@
                     </span>
                 {% endif %}
             </div>
-            <a href="{% url 'update_decision' entry.id %}" class="btn btn-outline"><i data-lucide="pen-line" class="icon-inline"></i> Log / update post-purchase experience</a>
+            <div class="flex-row-gap-2">
+                <a href="{% url 'update_decision' entry.id %}" class="btn btn-outline btn-sm">
+                    <i data-lucide="pen-line" class="icon-inline"></i> Log / update post-purchase experience
+                </a>
+                <form method="post" action="{% url 'delete_decision' entry.id %}" class="inline-form" onsubmit="return confirm('Delete this decision entry from your journal?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        <i data-lucide="trash-2" class="icon-inline"></i> Delete
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 {% empty %}
-    <div class="card"><p>Your Decision Journal is empty.</p></div>
+    <div class="card">
+        <p class="text-muted">Your Decision Journal is empty.</p>
+    </div>
 {% endfor %}
 {% endblock %}

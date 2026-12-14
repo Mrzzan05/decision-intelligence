@@ -25,6 +25,7 @@ omit = [
     "manage.py",
     "config/*",
     ".venv/*",
+    "venv/*",
 ]
 
 [tool.coverage.report]

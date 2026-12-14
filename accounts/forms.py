@@ -10,6 +10,7 @@ User = get_user_model()
 class CustomUserCreationForm(UserCreationForm):
     email = forms.EmailField(
         required=True,
+        label="Email Address",
         help_text="Required. You will use this email address to sign in.",
     )
 
@@ -35,3 +36,13 @@ class UserPreferenceForm(forms.ModelForm):
     class Meta:
         model = UserPreference
         fields = ("preferred_category", "default_budget", "theme_mode")
+        labels = {
+            "default_budget": "Default Budget (USD)",
+        }
+        widgets = {
+            "default_budget": forms.NumberInput(
+                attrs={"min": 0, "step": "0.01", "placeholder": "1500"}
+            ),
+        }
+
+

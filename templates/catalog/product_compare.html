@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
 {% block title %}Side-by-Side Product Comparison{% endblock %}
+{% block body_class %}page-compare{% endblock %}
 
 {% block content %}
-<style>#compare_tray { display: none !important; }</style>
 <div class="flex-between mb-4">
     <div>
         <h1><i data-lucide="git-compare" class="icon-inline"></i> Head-to-Head Benchmark &amp; Criteria Comparison</h1>
@@ -15,33 +15,45 @@
 
 {% if compared_products and not has_custom_weights %}
     <div class="alert alert-warning">
-        <i data-lucide="sliders-horizontal" class="icon-inline"></i>
-        These results use <strong>neutral priorities</strong> (every criterion = 5/10).
-        <a href="{% if matrix.category %}{% url 'recommendations:category_recommendations' matrix.category.slug %}{% else %}{% url 'home' %}{% endif %}">Set your own priorities</a> to see what matters most to you first.
+        <div class="alert-body">
+            <i data-lucide="sliders-horizontal" class="icon-inline"></i>
+            These results use <strong>neutral priorities</strong> (every criterion = 5/10).
+            <a href="{% if matrix.category %}{% url 'recommendations:category_recommendations' matrix.category.slug %}{% else %}{% url 'home' %}{% endif %}">Set your own priorities</a> to see what matters most to you first.
+        </div>
     </div>
 {% endif %}
 
 {% if matrix.cross_category_warning %}
     <div class="alert alert-warning">
-        <strong>Same-Category Rule:</strong> Only products belonging to <strong>{{ matrix.category.name }}</strong> are shown below. Cross-category items were excluded.
+        <div class="alert-body">
+            <strong>Same-Category Rule:</strong> Only products belonging to <strong>{{ matrix.category.name }}</strong> are shown below. Cross-category items were excluded.
+        </div>
+    </div>
+{% endif %}
+
+{% if compared_products|length == 1 %}
+    <div class="alert alert-info">
+        <div class="alert-body">
+            <i data-lucide="info" class="icon-inline"></i>
+            Only 1 model is currently selected. Pick at least one more model in Slot #2 below for a head-to-head comparison.
+        </div>
     </div>
 {% endif %}
 
 <div class="card">
-    <div class="flex-between mb-3">
-        <div>
-            <span class="text-muted uppercase-label">Step 1: Select Category</span>
-            <div class="cat-tab-bar mt-2 mb-0" id="dynamic_category_tabs"></div>
-        </div>
+    <div class="flex-between mb-2">
+        <span class="text-muted uppercase-label">Step 1: Select Category</span>
         <div class="flex-row-gap-2">
             <button type="button" class="btn btn-outline btn-sm" id="clear_slots_btn">
                 <i data-lucide="trash-2" class="icon-inline"></i> Clear Slots
             </button>
-            <button type="button" class="btn" id="submit_slots_btn">
+            <button type="button" class="btn btn-sm" id="submit_slots_btn">
                 <i data-lucide="scale" class="icon-inline"></i> Compare Selected Models
             </button>
         </div>
     </div>
+
+    <div class="cat-tab-bar" id="dynamic_category_tabs"></div>
 
     <span class="text-muted uppercase-label block-label mb-2">
         Step 2: Click Any Slot Below to Filter by Brand &amp; Pick a Model (Up to 4 Models)
@@ -51,7 +63,7 @@
 
     <form id="compare_form" method="get" class="sr-only-form">
         {% for key, val in weight_params.items %}
-            <input type="hidden" name="{{ key }}" value="{{ val }}">
+            <input type="hidden" name="{{ key }}" value="{{ val }}" data-weight-param="true">
         {% endfor %}
         {% for prod in all_products %}
             <input
@@ -71,7 +83,7 @@
     </form>
 </div>
 
-<div class="picker-modal-backdrop" id="model_picker_modal">
+<div class="picker-modal-backdrop" id="model_picker_modal" role="dialog" aria-modal="true" aria-labelledby="modal_title">
     <div class="picker-modal">
         <div class="picker-modal-header">
             <div>
@@ -122,12 +134,14 @@
                 <p class="chart-zoom-note text-xs" id="chart_zoom_note" hidden>Axis starts at 4, not 0 &mdash; differences look larger than they are.</p>
             </div>
             <div class="flex-row-gap-2">
-                <button type="button" class="btn btn-outline btn-sm" onclick="switchCompareChart('radar')">
-                    <i data-lucide="hexagon" class="icon-inline"></i> Radar Chart
-                </button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="switchCompareChart('bar')">
-                    <i data-lucide="bar-chart-2" class="icon-inline"></i> Grouped Bar Chart
-                </button>
+                <div class="glass-segmented" role="group" aria-label="Chart type">
+                    <button type="button" class="glass-seg-btn is-active" id="cmp_btn_radar" onclick="switchCompareChart('radar')">
+                        <i data-lucide="hexagon" class="icon-inline"></i> Radar Chart
+                    </button>
+                    <button type="button" class="glass-seg-btn" id="cmp_btn_bar" onclick="switchCompareChart('bar')">
+                        <i data-lucide="bar-chart-2" class="icon-inline"></i> Grouped Bar Chart
+                    </button>
+                </div>
                 <label class="zoom-toggle">
                     <input type="checkbox" id="chart_zoom_toggle" onchange="setCompareChartZoom(this.checked)"> Zoom axis to 4&ndash;10
                 </label>
@@ -161,10 +175,10 @@
                     <th class="u-minw-215px">Dimension / Specification</th>
                     {% for prod in compared_products %}
                         <th>
-                            <a class="u-fs-text-base u-fw-700" href="{% url 'catalog:product_detail' prod.slug %}">
+                            <a class="u-fs-text-base u-fw-700" href="{% url 'catalog:product_detail' prod.slug %}{% if weights_query %}?{{ weights_query }}{% endif %}">
                                 {{ prod.brand }} {{ prod.name }}
                             </a>
-                            <div class="text-muted u-fs-text-xs u-fw-400 u-mt-2px">
+                            <div class="text-muted text-xs mt-1">
                                 &dollar;{{ prod.price }} &middot;
                                 {% if prod.has_sufficient_data %}
                                     <span class="badge badge-success">{{ prod.match_percentage }}% Match</span>
@@ -177,7 +191,6 @@
                 </tr>
             </thead>
             <tbody>
-                <!-- Head-to-Head Advantages: Why Choose Each Model -->
                 <tr class="compare-section-row">
                     <td colspan="{{ compared_products|length|add:1 }}">
                         <i data-lucide="trophy" class="icon-inline"></i> Why Choose This Model Over the Others? (Key Advantages)
@@ -190,7 +203,7 @@
                             {% if prod.head_to_head_advantages %}
                                 <ul class="consensus-list">
                                     {% for adv in prod.head_to_head_advantages %}
-                                        <li class="consensus-pro">★ {{ adv }}</li>
+                                        <li class="consensus-pro">&#9733; {{ adv }}</li>
                                     {% endfor %}
                                 </ul>
                             {% else %}
@@ -201,7 +214,6 @@
                 </tr>
 
                 {% if matrix.important_criteria_rows %}
-                <!-- Section 1: Important Criteria for You -->
                 <tr class="compare-section-row">
                     <td colspan="{{ compared_products|length|add:1 }}">
                         <i data-lucide="target" class="icon-inline"></i> Your Priorities (weight &ge; 6)
@@ -216,7 +228,7 @@
                         {% for cell in row.cells %}
                             <td class="{% if cell.is_winner %}winner-cell{% endif %}">
                                 {% if cell.score is not None %}
-                                    {{ cell.score }}/10 {% if cell.is_winner %}★ Best{% endif %}
+                                    {{ cell.score }}/10 {% if cell.is_winner %}&#9733; Best{% endif %}
                                 {% else %}
                                     Insufficient data
                                 {% endif %}
@@ -241,7 +253,7 @@
                             {% for cell in row.cells %}
                                 <td class="{% if cell.is_winner %}winner-cell{% endif %}">
                                     {% if cell.score is not None %}
-                                        {{ cell.score }}/10 {% if cell.is_winner %}★ Best{% endif %}
+                                        {{ cell.score }}/10 {% if cell.is_winner %}&#9733; Best{% endif %}
                                     {% else %}
                                         Insufficient data
                                     {% endif %}
@@ -251,7 +263,6 @@
                     {% endfor %}
                 {% endif %}
 
-                <!-- Section 2: Consensus Smart Summary -->
                 <tr class="compare-section-row">
                     <td colspan="{{ compared_products|length|add:1 }}">
                         <i data-lucide="users" class="icon-inline"></i> Reviewer Consensus ({{ matrix.category.name }})
@@ -266,7 +277,6 @@
                     {% endfor %}
                 </tr>
 
-                <!-- Section 3: Normalized Technical Specifications & Benchmarks -->
                 {% for group in matrix.spec_groups %}
                     <tr class="compare-section-row">
                         <td colspan="{{ compared_products|length|add:1 }}">
@@ -277,11 +287,11 @@
                         <tr class="{% if row.is_identical %}spec-identical-row{% endif %}">
                             <td>
                                 {{ row.label }}
-                                {% if row.is_identical %}<span class="badge badge-primary u-ml-0-35rem">Identical</span>{% endif %}
+                                {% if row.is_identical %}<span class="badge badge-primary ml-2">Identical</span>{% endif %}
                             </td>
                             {% for cell in row.cells %}
                                 <td class="{% if cell.is_winner %}winner-cell{% endif %}">
-                                    {{ cell.value }} {% if cell.is_winner %}★{% endif %}
+                                    {{ cell.value }} {% if cell.is_winner %}&#9733;{% endif %}
                                 </td>
                             {% endfor %}
                         </tr>
@@ -316,7 +326,7 @@
             });
             const btn = document.getElementById("toggle_identical_btn");
             if (btn) {
-                btn.innerText = identicalHidden
+                btn.textContent = identicalHidden
                     ? "Show all specifications (" + identicalCount + " identical hidden)"
                     : "Hide " + identicalCount + " identical specification" + (identicalCount === 1 ? "" : "s");
             }
@@ -353,7 +363,7 @@
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    animation: { duration: 700, easing: "easeOutQuart" },
+                    animation: { duration: 650, easing: "easeOutQuart" },
                     plugins: {
                         legend: { labels: { color: textColor, font: { weight: "600" } } },
                         tooltip: { enabled: true }
@@ -372,7 +382,6 @@
                             ticks: {
                                 color: textColor, maxRotation: 0, autoSkip: false,
                                 callback: function(value) {
-                                    // wrap long criterion names into short lines instead of rotating them
                                     const words = String(this.getLabelForValue(value)).split(" ");
                                     const lines = []; let line = "";
                                     words.forEach(function(w) {
@@ -393,12 +402,14 @@
 
         function switchCompareChart(type) {
             currentCompareChartType = type;
+            document.getElementById("cmp_btn_radar")?.classList.toggle("is-active", type === "radar");
+            document.getElementById("cmp_btn_bar")?.classList.toggle("is-active", type === "bar");
             renderCompareChart();
         }
 
         window.updateDecisionChartTheme = renderCompareChart;
         renderCompareChart();
-        if (identicalCount > 0) toggleIdenticalRows();   // differences first; one click to show everything
+        if (identicalCount > 0) toggleIdenticalRows();
     </script>
 {% endif %}
 
@@ -428,9 +439,10 @@
     });
 
     const initialChosen = catalog.filter(function(i) { return i.checked; });
-    let activeCategory = initialChosen.length > 0
+    const initialCategory = initialChosen.length > 0
         ? initialChosen[0].category
         : (categories.length > 0 ? categories[0].slug : "");
+    let activeCategory = initialCategory;
 
     let slots = [null, null, null, null];
     initialChosen.slice(0, 4).forEach(function(item, idx) {
@@ -449,6 +461,12 @@
         });
     }
 
+    function clearStaleCategoryWeights() {
+        document.querySelectorAll("#compare_form input[data-weight-param='true']").forEach(function(el) {
+            el.remove();
+        });
+    }
+
     function renderCategoryTabs() {
         const bar = document.getElementById("dynamic_category_tabs");
         if (!bar) return;
@@ -459,10 +477,15 @@
             btn.className = "cat-tab-btn" + (cat.slug === activeCategory ? " active" : "");
             btn.textContent = cat.name;
             btn.addEventListener("click", function() {
-                const hasOther = slots.some(function(s) { return s && s.category !== cat.slug; });
-                if (hasOther) {
-                    slots = [null, null, null, null];
-                    syncCheckboxes();
+                if (cat.slug !== activeCategory) {
+                    const hasOther = slots.some(function(s) { return s && s.category !== cat.slug; });
+                    if (hasOther) {
+                        slots = [null, null, null, null];
+                        syncCheckboxes();
+                    }
+                    if (cat.slug !== initialCategory) {
+                        clearStaleCategoryWeights();
+                    }
                 }
                 activeCategory = cat.slug;
                 renderCategoryTabs();
@@ -499,21 +522,17 @@
                 badge.className = "badge badge-primary";
                 badge.textContent = slotItem.brand;
                 const slotNum = document.createElement("span");
-                slotNum.className = "text-muted";
-                slotNum.style.fontSize = "var(--text-xs)";
+                slotNum.className = "text-muted text-xs";
                 slotNum.textContent = "Slot #" + (idx + 1);
                 head.appendChild(badge);
                 head.appendChild(slotNum);
 
                 const title = document.createElement("h3");
-                title.style.fontSize = "var(--text-base)";
-                title.style.margin = "0.4rem 0";
+                title.className = "text-base mt-2 mb-1";
                 title.textContent = slotItem.name;
 
                 const price = document.createElement("p");
-                price.className = "text-muted";
-                price.style.fontSize = "var(--text-sm)";
-                price.style.fontWeight = "700";
+                price.className = "text-muted text-sm u-fw-700";
                 price.textContent = "$" + slotItem.price;
 
                 top.appendChild(head);
@@ -521,9 +540,7 @@
                 top.appendChild(price);
 
                 const actions = document.createElement("div");
-                actions.style.display = "flex";
-                actions.style.gap = "0.4rem";
-                actions.style.marginTop = "0.75rem";
+                actions.className = "flex-row-gap-2 mt-3";
 
                 const changeBtn = document.createElement("button");
                 changeBtn.type = "button";
@@ -548,6 +565,8 @@
                 card.appendChild(actions);
             } else {
                 card.className = "slot-card empty-slot";
+                card.setAttribute("role", "button");
+                card.tabIndex = 0;
                 const plus = document.createElement("div");
                 plus.style.fontSize = "1.5rem";
                 plus.style.color = "var(--primary)";
@@ -557,14 +576,16 @@
                 label.textContent = "Slot #" + (idx + 1) + ": Add Model";
 
                 const sub = document.createElement("span");
-                sub.className = "text-muted";
-                sub.style.fontSize = "var(--text-xs)";
+                sub.className = "text-muted text-xs";
                 sub.textContent = catName + " (Brand & Model)";
 
                 card.appendChild(plus);
                 card.appendChild(label);
                 card.appendChild(sub);
                 card.addEventListener("click", function() { openModal(idx); });
+                card.addEventListener("keydown", function(e) {
+                    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openModal(idx); }
+                });
             }
             container.appendChild(card);
         });
@@ -577,12 +598,15 @@
         if (searchEl) searchEl.value = "";
         const titleEl = document.getElementById("modal_title");
         if (titleEl) {
-            titleEl.textContent = "Slot #" + (slotIdx + 1) + " - Select from " + (categoryMap.get(activeCategory) || "Catalog");
+            titleEl.textContent = "Slot #" + (slotIdx + 1) + " — Select from " + (categoryMap.get(activeCategory) || "Catalog");
         }
         renderBrands();
         renderModalItems();
         const modal = document.getElementById("model_picker_modal");
-        if (modal) modal.classList.add("open");
+        if (modal) {
+            modal.classList.add("open");
+            if (searchEl) setTimeout(function() { searchEl.focus(); }, 30);
+        }
     }
 
     function closeModal() {
@@ -650,20 +674,17 @@
             bBadge.className = "badge badge-primary";
             bBadge.textContent = item.brand;
             const pTag = document.createElement("strong");
-            pTag.style.fontSize = "var(--text-xs)";
+            pTag.className = "text-xs";
             pTag.textContent = "$" + item.price;
             top.appendChild(bBadge);
             top.appendChild(pTag);
 
             const nameDiv = document.createElement("div");
-            nameDiv.style.fontWeight = "700";
-            nameDiv.style.marginTop = "0.35rem";
+            nameDiv.className = "u-fw-700 mt-1";
             nameDiv.textContent = item.name;
 
             const hint = document.createElement("div");
-            hint.className = "text-muted";
-            hint.style.fontSize = "var(--text-xs)";
-            hint.style.marginTop = "0.2rem";
+            hint.className = "text-muted text-xs mt-1";
             hint.textContent = isUsed ? "Already in another slot" : "Click to assign to Slot #" + (activeSlotIndex + 1);
 
             card.appendChild(top);
@@ -694,12 +715,13 @@
     document.getElementById("model_picker_modal")?.addEventListener("click", function(e) {
         if (e.target === this) closeModal();
     });
+    document.addEventListener("keydown", function(e) {
+        if (e.key === "Escape") closeModal();
+    });
     document.getElementById("modal_search_input")?.addEventListener("input", renderModalItems);
 
     renderCategoryTabs();
     renderSlots();
-
 })();
 </script>
-
 {% endblock %}

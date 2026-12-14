@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 
-{% block title %}Record Decision — {{ product }}{% endblock %}
+{% block title %}{% if is_updating %}Update Decision{% else %}Record Decision{% endif %} — {{ product }}{% endblock %}
 
 {% block content %}
-<div class="card u-maxw-700px u-m-0-auto">
-    <span class="badge badge-primary">{{ product.category.name }}</span>
-    <h1>{% if is_updating %}Update Post-Purchase Reality{% else %}Log Decision{% endif %}: {{ product }}</h1>
+<div class="card journal-form-card">
+    <span class="badge badge-primary mb-2">{{ product.category.name }}</span>
+    <h1 class="mb-3">{% if is_updating %}Update Post-Purchase Reality{% else %}Log Decision{% endif %}: {{ product }}</h1>
 
     {% if weights_snapshot %}
         <div class="summary-box">
-            <strong>📊 Criteria Weights Snapshot:</strong>
+            <strong><i data-lucide="sliders-horizontal" class="icon-inline"></i> Criteria Weights Snapshot:</strong>
             <div class="spec-pills">
                 {% for crit_name, w_val in weights_snapshot.items %}
                     <span class="spec-pill"><strong>{{ crit_name }}:</strong> {{ w_val|floatformat:0 }}/10</span>
@@ -19,9 +19,12 @@
     {% endif %}
 
     {% if form.errors %}
-        <div class="alert alert-danger">
-            <strong>Please correct the errors below:</strong>
-            {% for field in form %}{% for error in field.errors %}<div>• {{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
+        <div class="alert alert-danger" role="alert">
+            <div class="alert-body">
+                <strong>Please correct the errors below:</strong>
+                {% for error in form.non_field_errors %}<div>&bull; {{ error }}</div>{% endfor %}
+                {% for field in form %}{% for error in field.errors %}<div>&bull; {{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
+            </div>
         </div>
     {% endif %}
 
@@ -32,14 +35,19 @@
         {% endfor %}
 
         {% for field in form %}
-            <div class="u-mb-space-4">
-                <label for="{{ field.id_for_label }}"><strong>{{ field.label }}</strong></label>
+            <div class="mb-4">
+                <label class="u-fw-600 u-d-block" for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
+                {% for error in field.errors %}
+                    <div class="field-error">{{ error }}</div>
+                {% endfor %}
             </div>
         {% endfor %}
 
-        <div class="u-d-flex u-gap-space-3">
-            <button type="submit" class="btn">💾 Save Decision Entry</button>
+        <div class="flex-row-gap-2 mt-4">
+            <button type="submit" class="btn">
+                <i data-lucide="save" class="icon-inline"></i> Save Decision Entry
+            </button>
             <a href="{% url 'journal_list' %}" class="btn btn-outline">Cancel</a>
         </div>
     </form>

@@ -1,8 +1,7 @@
-from django.conf import settings
-from django.core.management.base import CommandError
 from decimal import Decimal
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import UserPreference
@@ -12,15 +11,23 @@ from reviews.models import Review, ReviewScore
 
 User = get_user_model()
 
+REVIEWER_PERSPECTIVES = [
+    "Used daily for university coursework and heavy multitasking over the past 4 months.",
+    "Tested alongside two competing models before settling on this one.",
+    "Impressed by real-world consistency compared to marketing benchmarks.",
+    "Solid overall experience; trade-offs are manageable depending on your priorities.",
+    "Long-term owner review after several months of daily carry and travel.",
+]
+
 
 class Command(BaseCommand):
-    help = "Seed 20 laptops and smartphones with demo benchmark reviews. Use --reset to purge obsolete criteria."
+    help = "Seed 4 categories (40 real-world products) and 200 demo reviews. Use --reset to purge obsolete criteria."
 
     def add_arguments(self, parser) -> None:
         parser.add_argument(
             "--reset",
             action="store_true",
-            help="Optional: remove obsolete criteria before seeding.",
+            help="Optional: remove obsolete criteria not in the seed definition before seeding.",
         )
         parser.add_argument(
             "--force",
@@ -35,6 +42,7 @@ class Command(BaseCommand):
                 "Refusing to seed demo data and default admin credentials when DEBUG=False. "
                 "Pass --force if you intentionally want to seed this environment."
             )
+
         admin_user, created = User.objects.get_or_create(
             email="admin@example.com",
             defaults={"username": "admin", "first_name": "Mehrsan", "is_staff": True, "is_superuser": True},
@@ -44,10 +52,10 @@ class Command(BaseCommand):
             admin_user.save()
 
         buyer_profiles = [
-            ("buyer1@example.com", "arash_dev", "Arash K. (Demo Reviewer)"),
-            ("buyer2@example.com", "sara_design", "Sara M. (Demo Reviewer)"),
+            ("buyer1@example.com", "arash_dev", "Arash K. (CS Student)"),
+            ("buyer2@example.com", "sara_design", "Sara M. (UI Designer)"),
             ("buyer3@example.com", "kian_ai", "Kian R. (ML Engineer)"),
-            ("buyer4@example.com", "nima_photo", "Nima T. (Tech Reviewer)"),
+            ("buyer4@example.com", "nima_photo", "Nima T. (Tech Analyst)"),
             ("buyer5@example.com", "elena_daily", "Elena V. (Power User)"),
         ]
         reviewers = []
@@ -59,7 +67,7 @@ class Command(BaseCommand):
             reviewers.append(u)
 
         # =========================================================================
-        # CATEGORY 1: LAPTOPS & ULTRABOOKS (10 Real Models across Lenovo, Apple, ASUS, Dell, HP)
+        # CATEGORY 1: LAPTOPS & ULTRABOOKS (12 Real Models)
         # =========================================================================
         laptop_schema = [
             {"key": "cpu", "label": "Processor (CPU)", "unit": "", "higher_is_better": None, "group": "Compute & AI"},
@@ -112,6 +120,7 @@ class Command(BaseCommand):
         c_fan_noise, _ = Criteria.objects.update_or_create(
             category=laptops, name="Fan Acoustics Under Load", defaults={"parent": c_therm}
         )
+        laptop_criteria_ids = {c_gpu.id, c_bat.id, c_therm.id, c_port.id, c_disp.id, c_fan_noise.id}
 
         laptop_catalog = [
             {
@@ -284,10 +293,44 @@ class Command(BaseCommand):
                     {c_gpu: 8, c_bat: 5, c_therm: 8, c_port: 5, c_disp: 5, c_fan_noise: 6},
                 ],
             },
+            {
+                "slug": "msi-stealth-16-ai-studio",
+                "brand": "MSI",
+                "name": "Stealth 16 AI Studio",
+                "price": "1899.00",
+                "description": "Magnesium-aluminum creator & gaming flagship featuring RTX 4070, 32GB RAM, and a massive 99Wh battery.",
+                "specs": {"cpu": "Intel Core Ultra 9 185H", "gpu": "NVIDIA RTX 4070 8GB", "geekbench_multi": 13900, "gpu_tflops": 18.4, "ram_gb": 32, "storage_gb": 1024, "display_hz": 240, "battery_wh": 99, "weight_kg": 1.99},
+                "pros": "Top-tier RTX 4070 with 32GB upgradeable RAM, 240Hz panel, and flight-max 99Wh battery.",
+                "cons": "Audible fan ramp under full GPU load; premium price tag.",
+                "scores": [
+                    {c_gpu: 10, c_bat: 8, c_therm: 8, c_port: 7, c_disp: 9, c_fan_noise: 6},
+                    {c_gpu: 10, c_bat: 7, c_therm: 8, c_port: 7, c_disp: 9, c_fan_noise: 5},
+                    {c_gpu: 10, c_bat: 8, c_therm: 9, c_port: 7, c_disp: 9, c_fan_noise: 6},
+                    {c_gpu: 9, c_bat: 8, c_therm: 8, c_port: 8, c_disp: 9, c_fan_noise: 6},
+                    {c_gpu: 10, c_bat: 8, c_therm: 8, c_port: 7, c_disp: 9, c_fan_noise: 5},
+                ],
+            },
+            {
+                "slug": "acer-swift-go-14-oled",
+                "brand": "Acer",
+                "name": "Swift Go 14 OLED",
+                "price": "799.00",
+                "description": "Budget-conscious 1.32kg student ultrabook with crisp 2.8K 90Hz OLED screen and dual Thunderbolt 4 ports.",
+                "specs": {"cpu": "Intel Core Ultra 7 155H", "gpu": "Intel Arc Graphics", "geekbench_multi": 11400, "gpu_tflops": 4.0, "ram_gb": 16, "storage_gb": 512, "display_hz": 90, "battery_wh": 65, "weight_kg": 1.32},
+                "pros": "2.8K OLED display and generous port selection (HDMI + microSD + 2x USB4) under USD 800.",
+                "cons": "Speakers sound thin and battery falls behind MacBook Air.",
+                "scores": [
+                    {c_gpu: 6, c_bat: 8, c_therm: 7, c_port: 9, c_disp: 9, c_fan_noise: 7},
+                    {c_gpu: 6, c_bat: 8, c_therm: 7, c_port: 9, c_disp: 8, c_fan_noise: 7},
+                    {c_gpu: 6, c_bat: 7, c_therm: 7, c_port: 9, c_disp: 9, c_fan_noise: 8},
+                    {c_gpu: 6, c_bat: 8, c_therm: 7, c_port: 9, c_disp: 9, c_fan_noise: 7},
+                    {c_gpu: 6, c_bat: 8, c_therm: 8, c_port: 9, c_disp: 8, c_fan_noise: 7},
+                ],
+            },
         ]
 
         # =========================================================================
-        # CATEGORY 2: SMARTPHONES (10 Real Models: Samsung, Apple, Xiaomi, Google, Oppo, Nothing, Huawei)
+        # CATEGORY 2: SMARTPHONES (12 Real Models)
         # =========================================================================
         phone_schema = [
             {"key": "chip", "label": "SoC Processor", "unit": "", "higher_is_better": None, "group": "Performance & Benchmarks"},
@@ -338,6 +381,7 @@ class Command(BaseCommand):
         p_disp, _ = Criteria.objects.get_or_create(category=phones, name="Display Quality")
         p_perf, _ = Criteria.objects.get_or_create(category=phones, name="Performance & Gaming")
         p_val, _ = Criteria.objects.get_or_create(category=phones, name="Software & Value")
+        phone_criteria_ids = {p_cam.id, p_lowlight.id, p_bat.id, p_disp.id, p_perf.id, p_val.id}
 
         phone_catalog = [
             {
@@ -484,7 +528,7 @@ class Command(BaseCommand):
                 "description": "Compact 170g iOS flagship with A18 chip, Action Button, and Camera Control.",
                 "specs": {"chip": "Apple A18", "antutu_v10": 1590000, "ram_gb": 8, "storage_gb": 128, "main_camera_mp": 48, "peak_nits": 2000, "battery_mah": 3561, "charging_w": 25, "weight_g": 170},
                 "pros": "Featherlight 170g comfort, flagship A18 speed, high resale value.",
-                "cons": "60Hz display refresh rate in 2026 feels dated at USD 799.",
+                "cons": "60Hz display refresh rate feels dated at USD 799.",
                 "scores": [
                     {p_cam: 8, p_lowlight: 8, p_bat: 8, p_disp: 6, p_perf: 9, p_val: 8},
                     {p_cam: 8, p_lowlight: 8, p_bat: 8, p_disp: 6, p_perf: 10, p_val: 8},
@@ -510,9 +554,424 @@ class Command(BaseCommand):
                     {p_cam: 8, p_lowlight: 8, p_bat: 10, p_disp: 9, p_perf: 10, p_val: 10},
                 ],
             },
+            {
+                "slug": "oneplus-12",
+                "brand": "OnePlus",
+                "name": "12",
+                "price": "799.00",
+                "description": "Smooth OxygenOS flagship packing a 5400mAh battery, 100W charging, and Hasselblad 3x periscope camera.",
+                "specs": {"chip": "Snapdragon 8 Gen 3", "antutu_v10": 1990000, "ram_gb": 16, "storage_gb": 512, "main_camera_mp": 50, "peak_nits": 4500, "battery_mah": 5400, "charging_w": 100, "weight_g": 220},
+                "pros": "Class-leading 5400mAh battery + 100W charger included in box; ultra-fluid UI.",
+                "cons": "Curved screen edges cause accidental touches; IP65 instead of IP68.",
+                "scores": [
+                    {p_cam: 9, p_lowlight: 8, p_bat: 10, p_disp: 9, p_perf: 10, p_val: 9},
+                    {p_cam: 8, p_lowlight: 8, p_bat: 10, p_disp: 9, p_perf: 10, p_val: 9},
+                    {p_cam: 9, p_lowlight: 9, p_bat: 10, p_disp: 10, p_perf: 10, p_val: 9},
+                    {p_cam: 8, p_lowlight: 8, p_bat: 10, p_disp: 9, p_perf: 10, p_val: 10},
+                    {p_cam: 9, p_lowlight: 8, p_bat: 10, p_disp: 9, p_perf: 10, p_val: 9},
+                ],
+            },
+            {
+                "slug": "samsung-galaxy-a55",
+                "brand": "Samsung",
+                "name": "Galaxy A55 5G",
+                "price": "449.00",
+                "description": "Aluminum-frame mid-range champion with microSD expansion, 120Hz Super AMOLED, and IP67 protection.",
+                "specs": {"chip": "Exynos 1480", "antutu_v10": 725000, "ram_gb": 8, "storage_gb": 256, "main_camera_mp": 50, "peak_nits": 1000, "battery_mah": 5000, "charging_w": 25, "weight_g": 213},
+                "pros": "Premium brushed metal build, microSD slot, and reliable two-day battery under USD 450.",
+                "cons": "No wireless charging and heavier 3D games need medium graphics settings.",
+                "scores": [
+                    {p_cam: 7, p_lowlight: 7, p_bat: 9, p_disp: 8, p_perf: 7, p_val: 9},
+                    {p_cam: 7, p_lowlight: 6, p_bat: 9, p_disp: 8, p_perf: 7, p_val: 10},
+                    {p_cam: 8, p_lowlight: 7, p_bat: 9, p_disp: 8, p_perf: 6, p_val: 9},
+                    {p_cam: 7, p_lowlight: 7, p_bat: 9, p_disp: 8, p_perf: 7, p_val: 9},
+                    {p_cam: 7, p_lowlight: 7, p_bat: 8, p_disp: 8, p_perf: 7, p_val: 9},
+                ],
+            },
         ]
 
-        # Seed all 20 products and 100 buyer reviews
+        # =========================================================================
+        # CATEGORY 3: WIRELESS HEADPHONES & AUDIO (8 Real Models)
+        # =========================================================================
+        audio_schema = [
+            {"key": "form_factor", "label": "Form Factor", "unit": "", "higher_is_better": None, "group": "Design & Fit"},
+            {"key": "weight_g", "label": "Weight", "unit": "g", "higher_is_better": False, "group": "Design & Fit"},
+            {"key": "anc_db", "label": "ANC Noise Reduction", "unit": "dB", "higher_is_better": True, "group": "Audio & Noise Cancelling"},
+            {"key": "driver_mm", "label": "Driver Size", "unit": "mm", "higher_is_better": True, "group": "Audio & Noise Cancelling"},
+            {"key": "battery_hrs", "label": "Battery Life (ANC On)", "unit": "hrs", "higher_is_better": True, "group": "Battery & Connectivity"},
+            {"key": "bluetooth", "label": "Bluetooth Version", "unit": "", "higher_is_better": None, "group": "Battery & Connectivity"},
+        ]
+
+        headphones, _ = Category.objects.update_or_create(
+            slug="headphones",
+            defaults={
+                "name": "Wireless Headphones & Audio",
+                "spec_schema": audio_schema,
+                "presets": {
+                    "commuter": {
+                        "label": "Commuter & Flights",
+                        "weights": {"Active Noise Cancellation": 10, "Battery Life": 9, "Comfort & Fit": 9, "Sound Quality": 7, "Value & Connectivity": 6},
+                    },
+                    "audiophile": {
+                        "label": "Music & Studio",
+                        "weights": {"Sound Quality": 10, "Comfort & Fit": 8, "Active Noise Cancellation": 7, "Battery Life": 7, "Value & Connectivity": 6},
+                    },
+                    "daily": {
+                        "label": "Everyday & Calls",
+                        "weights": {"Comfort & Fit": 10, "Value & Connectivity": 9, "Active Noise Cancellation": 8, "Battery Life": 8, "Sound Quality": 8},
+                    },
+                },
+            },
+        )
+
+        a_anc, _ = Criteria.objects.get_or_create(category=headphones, name="Active Noise Cancellation")
+        a_calls, _ = Criteria.objects.update_or_create(
+            category=headphones, name="Voice Call Clarity", defaults={"parent": a_anc}
+        )
+        a_sound, _ = Criteria.objects.get_or_create(category=headphones, name="Sound Quality")
+        a_comfort, _ = Criteria.objects.get_or_create(category=headphones, name="Comfort & Fit")
+        a_bat, _ = Criteria.objects.get_or_create(category=headphones, name="Battery Life")
+        a_val, _ = Criteria.objects.get_or_create(category=headphones, name="Value & Connectivity")
+        audio_criteria_ids = {a_anc.id, a_calls.id, a_sound.id, a_comfort.id, a_bat.id, a_val.id}
+
+        audio_catalog = [
+            {
+                "slug": "sony-wh-1000xm5",
+                "brand": "Sony",
+                "name": "WH-1000XM5",
+                "price": "349.00",
+                "description": "Benchmark over-ear ANC headphones with 8 microphones, LDAC Hi-Res audio, and 30-hour endurance.",
+                "specs": {"form_factor": "Over-Ear", "weight_g": 250, "anc_db": 42, "driver_mm": 30, "battery_hrs": 30, "bluetooth": "Bluetooth 5.2 (LDAC)"},
+                "pros": "Class-leading cabin noise cancellation, crystal-clear call mics, featherlight 250g fit.",
+                "cons": "Non-folding headband takes up more backpack space than XM4.",
+                "scores": [
+                    {a_anc: 10, a_calls: 9, a_sound: 9, a_comfort: 9, a_bat: 9, a_val: 8},
+                    {a_anc: 10, a_calls: 9, a_sound: 9, a_comfort: 8, a_bat: 9, a_val: 8},
+                    {a_anc: 9, a_calls: 9, a_sound: 9, a_comfort: 9, a_bat: 9, a_val: 8},
+                    {a_anc: 10, a_calls: 9, a_sound: 8, a_comfort: 9, a_bat: 9, a_val: 8},
+                    {a_anc: 10, a_calls: 8, a_sound: 9, a_comfort: 9, a_bat: 9, a_val: 8},
+                ],
+            },
+            {
+                "slug": "apple-airpods-pro-2",
+                "brand": "Apple",
+                "name": "AirPods Pro 2 (USB-C)",
+                "price": "249.00",
+                "description": "Pocketable H2-powered earbuds with Adaptive Transparency, spatial audio, and seamless Apple ecosystem switching.",
+                "specs": {"form_factor": "In-Ear Earbuds", "weight_g": 11, "anc_db": 38, "driver_mm": 11, "battery_hrs": 30, "bluetooth": "Bluetooth 5.3 (AAC)"},
+                "pros": "Unmatched Transparency mode, pocketable case with Find My speaker, strong ANC for earbuds.",
+                "cons": "Lacks lossless codec support and loses ecosystem features on Android.",
+                "scores": [
+                    {a_anc: 9, a_calls: 9, a_sound: 8, a_comfort: 9, a_bat: 8, a_val: 9},
+                    {a_anc: 9, a_calls: 9, a_sound: 9, a_comfort: 9, a_bat: 8, a_val: 8},
+                    {a_anc: 9, a_calls: 8, a_sound: 8, a_comfort: 10, a_bat: 8, a_val: 9},
+                    {a_anc: 9, a_calls: 9, a_sound: 8, a_comfort: 9, a_bat: 7, a_val: 8},
+                    {a_anc: 9, a_calls: 9, a_sound: 8, a_comfort: 9, a_bat: 8, a_val: 9},
+                ],
+            },
+            {
+                "slug": "bose-qc-ultra",
+                "brand": "Bose",
+                "name": "QuietComfort Ultra",
+                "price": "429.00",
+                "description": "Plush luxury travel headphones combining best-in-class low-frequency ANC with Immersive Audio.",
+                "specs": {"form_factor": "Over-Ear", "weight_g": 250, "anc_db": 45, "driver_mm": 35, "battery_hrs": 24, "bluetooth": "Bluetooth 5.3 (aptX Adaptive)"},
+                "pros": "Strongest low-frequency engine rumble cancellation and cloud-soft ear cushions.",
+                "cons": "24-hour battery trails Sennheiser; pricey at USD 429.",
+                "scores": [
+                    {a_anc: 10, a_calls: 8, a_sound: 9, a_comfort: 10, a_bat: 7, a_val: 7},
+                    {a_anc: 10, a_calls: 8, a_sound: 8, a_comfort: 10, a_bat: 7, a_val: 7},
+                    {a_anc: 10, a_calls: 7, a_sound: 9, a_comfort: 10, a_bat: 8, a_val: 6},
+                    {a_anc: 10, a_calls: 8, a_sound: 9, a_comfort: 10, a_bat: 7, a_val: 7},
+                    {a_anc: 10, a_calls: 8, a_sound: 9, a_comfort: 10, a_bat: 7, a_val: 7},
+                ],
+            },
+            {
+                "slug": "sennheiser-momentum-4",
+                "brand": "Sennheiser",
+                "name": "Momentum 4 Wireless",
+                "price": "299.00",
+                "description": "Audiophile-tuned wireless headphones with massive 60-hour battery life and 42mm German-engineered transducers.",
+                "specs": {"form_factor": "Over-Ear", "weight_g": 293, "anc_db": 36, "driver_mm": 42, "battery_hrs": 60, "bluetooth": "Bluetooth 5.2 (aptX Adaptive)"},
+                "pros": "Jaw-dropping 60-hour battery life and rich, wide soundstage for music lovers.",
+                "cons": "ANC is a step behind Bose/Sony; touch controls can be overly sensitive.",
+                "scores": [
+                    {a_anc: 8, a_calls: 8, a_sound: 10, a_comfort: 9, a_bat: 10, a_val: 9},
+                    {a_anc: 8, a_calls: 8, a_sound: 10, a_comfort: 8, a_bat: 10, a_val: 9},
+                    {a_anc: 7, a_calls: 8, a_sound: 10, a_comfort: 9, a_bat: 10, a_val: 9},
+                    {a_anc: 8, a_calls: 8, a_sound: 10, a_comfort: 9, a_bat: 10, a_val: 9},
+                    {a_anc: 8, a_calls: 7, a_sound: 10, a_comfort: 9, a_bat: 10, a_val: 10},
+                ],
+            },
+            {
+                "slug": "samsung-galaxy-buds3-pro",
+                "brand": "Samsung",
+                "name": "Galaxy Buds3 Pro",
+                "price": "229.00",
+                "description": "Dual-amplifier planar + dynamic driver earbuds with Blade Lights and 24-bit SSC audio on Galaxy devices.",
+                "specs": {"form_factor": "In-Ear Earbuds", "weight_g": 11, "anc_db": 37, "driver_mm": 10.5, "battery_hrs": 26, "bluetooth": "Bluetooth 5.4 (SSC Hi-Fi)"},
+                "pros": "Crisp dual-driver treble detail, effortless pinch controls, great Galaxy integration.",
+                "cons": "No standard multipoint outside the Samsung ecosystem.",
+                "scores": [
+                    {a_anc: 8, a_calls: 9, a_sound: 9, a_comfort: 8, a_bat: 8, a_val: 8},
+                    {a_anc: 9, a_calls: 8, a_sound: 9, a_comfort: 8, a_bat: 8, a_val: 8},
+                    {a_anc: 8, a_calls: 9, a_sound: 9, a_comfort: 9, a_bat: 7, a_val: 9},
+                    {a_anc: 8, a_calls: 8, a_sound: 9, a_comfort: 8, a_bat: 8, a_val: 8},
+                    {a_anc: 8, a_calls: 9, a_sound: 9, a_comfort: 8, a_bat: 8, a_val: 8},
+                ],
+            },
+            {
+                "slug": "apple-airpods-max-usbc",
+                "brand": "Apple",
+                "name": "AirPods Max (USB-C)",
+                "price": "549.00",
+                "description": "Anodized aluminum studio-grade over-ear headphones with breathable knit mesh canopy and lossless USB-C audio.",
+                "specs": {"form_factor": "Over-Ear", "weight_g": 386, "anc_db": 43, "driver_mm": 40, "battery_hrs": 20, "bluetooth": "Bluetooth 5.0 (AAC / USB-C)"},
+                "pros": "Jewelry-grade metal craftsmanship, ultra-natural Transparency mode, balanced acoustic tuning.",
+                "cons": "Heavy 386g weight on long sessions, minimal Smart Case, highest price in class.",
+                "scores": [
+                    {a_anc: 9, a_calls: 9, a_sound: 9, a_comfort: 7, a_bat: 6, a_val: 5},
+                    {a_anc: 10, a_calls: 9, a_sound: 9, a_comfort: 8, a_bat: 6, a_val: 6},
+                    {a_anc: 9, a_calls: 9, a_sound: 10, a_comfort: 6, a_bat: 6, a_val: 5},
+                    {a_anc: 9, a_calls: 9, a_sound: 9, a_comfort: 7, a_bat: 7, a_val: 5},
+                    {a_anc: 10, a_calls: 9, a_sound: 9, a_comfort: 7, a_bat: 6, a_val: 5},
+                ],
+            },
+            {
+                "slug": "huawei-freebuds-pro-3",
+                "brand": "Huawei",
+                "name": "FreeBuds Pro 3",
+                "price": "199.00",
+                "description": "Dual-driver LDAC earbuds famed for wind-proof bone-conduction voice pickup and true dual-device multipoint.",
+                "specs": {"form_factor": "In-Ear Earbuds", "weight_g": 12, "anc_db": 36, "driver_mm": 11, "battery_hrs": 22, "bluetooth": "Bluetooth 5.2 (LDAC / L2HC)"},
+                "pros": "Best-in-class microphone voice isolation in windy streets; works seamlessly across OSes.",
+                "cons": "Companion AI Life app requires sideloading on some Android phones.",
+                "scores": [
+                    {a_anc: 8, a_calls: 10, a_sound: 9, a_comfort: 8, a_bat: 7, a_val: 9},
+                    {a_anc: 8, a_calls: 10, a_sound: 9, a_comfort: 9, a_bat: 7, a_val: 9},
+                    {a_anc: 8, a_calls: 10, a_sound: 8, a_comfort: 8, a_bat: 8, a_val: 9},
+                    {a_anc: 8, a_calls: 9, a_sound: 9, a_comfort: 8, a_bat: 7, a_val: 9},
+                    {a_anc: 8, a_calls: 10, a_sound: 9, a_comfort: 8, a_bat: 7, a_val: 10},
+                ],
+            },
+            {
+                "slug": "sony-wf-1000xm5",
+                "brand": "Sony",
+                "name": "WF-1000XM5",
+                "price": "279.00",
+                "description": "Compact flagship noise-cancelling earbuds with memory-foam tips, LDAC support, and multipoint Bluetooth.",
+                "specs": {"form_factor": "In-Ear Earbuds", "weight_g": 12, "anc_db": 40, "driver_mm": 8.4, "battery_hrs": 24, "bluetooth": "Bluetooth 5.3 (LDAC)"},
+                "pros": "Deep passive + active noise isolation in a tiny body; punchy bass and rich EQ app.",
+                "cons": "Foam ear tips wear down faster than silicone and divide users on ear comfort.",
+                "scores": [
+                    {a_anc: 10, a_calls: 8, a_sound: 9, a_comfort: 9, a_bat: 8, a_val: 8},
+                    {a_anc: 10, a_calls: 8, a_sound: 9, a_comfort: 5, a_bat: 8, a_val: 8},
+                    {a_anc: 9, a_calls: 8, a_sound: 10, a_comfort: 8, a_bat: 8, a_val: 8},
+                    {a_anc: 10, a_calls: 7, a_sound: 9, a_comfort: 5, a_bat: 8, a_val: 8},
+                    {a_anc: 10, a_calls: 8, a_sound: 9, a_comfort: 9, a_bat: 8, a_val: 8},
+                ],
+            },
+        ]
+
+        # =========================================================================
+        # CATEGORY 4: TABLETS & 2-IN-1S (8 Real Models)
+        # =========================================================================
+        tablet_schema = [
+            {"key": "chip", "label": "Processor (SoC)", "unit": "", "higher_is_better": None, "group": "Performance"},
+            {"key": "ram_gb", "label": "RAM", "unit": "GB", "higher_is_better": True, "group": "Performance"},
+            {"key": "storage_gb", "label": "Storage", "unit": "GB", "higher_is_better": True, "group": "Performance"},
+            {"key": "screen_in", "label": "Display Size", "unit": "in", "higher_is_better": None, "group": "Display"},
+            {"key": "display_hz", "label": "Refresh Rate", "unit": "Hz", "higher_is_better": True, "group": "Display"},
+            {"key": "battery_mah", "label": "Battery Capacity", "unit": "mAh", "higher_is_better": True, "group": "Mobility"},
+            {"key": "weight_g", "label": "Weight", "unit": "g", "higher_is_better": False, "group": "Mobility"},
+        ]
+
+        tablets, _ = Category.objects.update_or_create(
+            slug="tablets",
+            defaults={
+                "name": "Tablets & 2-in-1s",
+                "spec_schema": tablet_schema,
+                "presets": {
+                    "student": {
+                        "label": "Student & Note-Taking",
+                        "weights": {"Display & Stylus": 10, "Battery Endurance": 9, "Software & Value": 9, "Portability & Build": 8, "Performance & Multitasking": 6},
+                    },
+                    "artist": {
+                        "label": "Digital Art & Media",
+                        "weights": {"Display & Stylus": 10, "Performance & Multitasking": 9, "Portability & Build": 7, "Battery Endurance": 7, "Software & Value": 6},
+                    },
+                    "productivity": {
+                        "label": "Laptop Replacement",
+                        "weights": {"Performance & Multitasking": 10, "Display & Stylus": 9, "Battery Endurance": 8, "Software & Value": 8, "Portability & Build": 7},
+                    },
+                },
+            },
+        )
+
+        t_disp, _ = Criteria.objects.get_or_create(category=tablets, name="Display & Stylus")
+        t_pen, _ = Criteria.objects.update_or_create(
+            category=tablets, name="Note-Taking Latency", defaults={"parent": t_disp}
+        )
+        t_perf, _ = Criteria.objects.get_or_create(category=tablets, name="Performance & Multitasking")
+        t_bat, _ = Criteria.objects.get_or_create(category=tablets, name="Battery Endurance")
+        t_port, _ = Criteria.objects.get_or_create(category=tablets, name="Portability & Build")
+        t_val, _ = Criteria.objects.get_or_create(category=tablets, name="Software & Value")
+        tablet_criteria_ids = {t_disp.id, t_pen.id, t_perf.id, t_bat.id, t_port.id, t_val.id}
+
+        tablet_catalog = [
+            {
+                "slug": "apple-ipad-pro-13-m4",
+                "brand": "Apple",
+                "name": "iPad Pro 13 (M4)",
+                "price": "1299.00",
+                "description": "Ultra-thin 5.1mm Tandem OLED tablet powered by Apple M4 silicon and Apple Pencil Pro haptics.",
+                "specs": {"chip": "Apple M4", "ram_gb": 8, "storage_gb": 256, "screen_in": 13.0, "display_hz": 120, "battery_mah": 10290, "weight_g": 579},
+                "pros": "Jaw-dropping Tandem OLED contrast, impossibly thin 5.1mm body, desktop-grade M4 speed.",
+                "cons": "iPadOS windowing still limits pro workflows; Pencil Pro and Magic Keyboard cost extra.",
+                "scores": [
+                    {t_disp: 10, t_pen: 10, t_perf: 10, t_bat: 9, t_port: 9, t_val: 6},
+                    {t_disp: 10, t_pen: 10, t_perf: 10, t_bat: 9, t_port: 10, t_val: 7},
+                    {t_disp: 10, t_pen: 10, t_perf: 10, t_bat: 8, t_port: 9, t_val: 6},
+                    {t_disp: 10, t_pen: 10, t_perf: 10, t_bat: 9, t_port: 9, t_val: 6},
+                    {t_disp: 10, t_pen: 10, t_perf: 10, t_bat: 9, t_port: 9, t_val: 6},
+                ],
+            },
+            {
+                "slug": "apple-ipad-air-11-m2",
+                "brand": "Apple",
+                "name": "iPad Air 11 (M2)",
+                "price": "599.00",
+                "description": "Sweet-spot student and creator iPad featuring M2 silicon, landscape webcam, and Apple Pencil Pro support.",
+                "specs": {"chip": "Apple M2", "ram_gb": 8, "storage_gb": 128, "screen_in": 11.0, "display_hz": 60, "battery_mah": 7606, "weight_g": 462},
+                "pros": "M2 chip flies through GoodNotes, Procreate, and video edits at half the Pro's price.",
+                "cons": "60Hz LCD panel instead of 120Hz ProMotion.",
+                "scores": [
+                    {t_disp: 8, t_pen: 9, t_perf: 9, t_bat: 8, t_port: 10, t_val: 9},
+                    {t_disp: 8, t_pen: 9, t_perf: 9, t_bat: 8, t_port: 9, t_val: 9},
+                    {t_disp: 7, t_pen: 9, t_perf: 9, t_bat: 8, t_port: 10, t_val: 9},
+                    {t_disp: 8, t_pen: 9, t_perf: 9, t_bat: 9, t_port: 10, t_val: 9},
+                    {t_disp: 8, t_pen: 9, t_perf: 9, t_bat: 8, t_port: 9, t_val: 9},
+                ],
+            },
+            {
+                "slug": "samsung-galaxy-tab-s9-ultra",
+                "brand": "Samsung",
+                "name": "Galaxy Tab S9 Ultra",
+                "price": "1099.00",
+                "description": "Massive 14.6-inch IP68 water-resistant AMOLED canvas with S-Pen included and DeX desktop mode.",
+                "specs": {"chip": "Snapdragon 8 Gen 2", "ram_gb": 12, "storage_gb": 256, "screen_in": 14.6, "display_hz": 120, "battery_mah": 11200, "weight_g": 732},
+                "pros": "S-Pen included in box, gorgeous 14.6-inch 120Hz AMOLED, true desktop multitasking with DeX.",
+                "cons": "732g footprint feels huge for handheld reading on the couch.",
+                "scores": [
+                    {t_disp: 10, t_pen: 10, t_perf: 9, t_bat: 9, t_port: 6, t_val: 8},
+                    {t_disp: 10, t_pen: 10, t_perf: 9, t_bat: 9, t_port: 7, t_val: 8},
+                    {t_disp: 10, t_pen: 9, t_perf: 9, t_bat: 9, t_port: 6, t_val: 9},
+                    {t_disp: 10, t_pen: 10, t_perf: 9, t_bat: 9, t_port: 6, t_val: 8},
+                    {t_disp: 10, t_pen: 10, t_perf: 9, t_bat: 8, t_port: 6, t_val: 8},
+                ],
+            },
+            {
+                "slug": "samsung-galaxy-tab-s9-fe",
+                "brand": "Samsung",
+                "name": "Galaxy Tab S9 FE",
+                "price": "449.00",
+                "description": "Student-favorite waterproof tablet with S-Pen in the box, 90Hz display, and microSD storage expansion.",
+                "specs": {"chip": "Exynos 1380", "ram_gb": 6, "storage_gb": 128, "screen_in": 10.9, "display_hz": 90, "battery_mah": 8000, "weight_g": 523},
+                "pros": "Zero-latency S-Pen included out of the box and IP68 durability for USD 449.",
+                "cons": "Exynos 1380 is modest for heavy 3D gaming; LCD screen instead of OLED.",
+                "scores": [
+                    {t_disp: 8, t_pen: 9, t_perf: 7, t_bat: 9, t_port: 9, t_val: 10},
+                    {t_disp: 8, t_pen: 9, t_perf: 7, t_bat: 9, t_port: 8, t_val: 9},
+                    {t_disp: 8, t_pen: 9, t_perf: 6, t_bat: 9, t_port: 9, t_val: 10},
+                    {t_disp: 8, t_pen: 9, t_perf: 7, t_bat: 9, t_port: 9, t_val: 10},
+                    {t_disp: 8, t_pen: 9, t_perf: 7, t_bat: 9, t_port: 9, t_val: 9},
+                ],
+            },
+            {
+                "slug": "xiaomi-pad-6s-pro",
+                "brand": "Xiaomi",
+                "name": "Pad 6S Pro 12.4",
+                "price": "649.00",
+                "description": "High-refresh 144Hz 3K productivity tablet with Snapdragon 8 Gen 2, 10000mAh battery, and 120W HyperCharge.",
+                "specs": {"chip": "Snapdragon 8 Gen 2", "ram_gb": 12, "storage_gb": 256, "screen_in": 12.4, "display_hz": 144, "battery_mah": 10000, "weight_g": 590},
+                "pros": "120W full charge in 35 minutes, 3:2 aspect ratio ideal for PDFs, flagship performance.",
+                "cons": "Focus Pen sold separately; shorter software update cycle than Apple/Samsung.",
+                "scores": [
+                    {t_disp: 9, t_pen: 8, t_perf: 9, t_bat: 10, t_port: 8, t_val: 9},
+                    {t_disp: 9, t_pen: 8, t_perf: 10, t_bat: 10, t_port: 8, t_val: 9},
+                    {t_disp: 9, t_pen: 8, t_perf: 9, t_bat: 10, t_port: 8, t_val: 9},
+                    {t_disp: 9, t_pen: 9, t_perf: 9, t_bat: 9, t_port: 8, t_val: 9},
+                    {t_disp: 9, t_pen: 8, t_perf: 9, t_bat: 10, t_port: 8, t_val: 9},
+                ],
+            },
+            {
+                "slug": "huawei-matepad-pro-13",
+                "brand": "Huawei",
+                "name": "MatePad Pro 13.2",
+                "price": "899.00",
+                "description": "Featherweight 580g flexible OLED tablet with NearLink M-Pencil (10,000 pressure levels) and 88W charging.",
+                "specs": {"chip": "Kirin 9000W", "ram_gb": 12, "storage_gb": 256, "screen_in": 13.2, "display_hz": 144, "battery_mah": 10100, "weight_g": 580},
+                "pros": "Ultra-light 13.2-inch OLED with paper-like drawing feel and 144Hz refresh rate.",
+                "cons": "No native Google Play Store divides users who rely on Google Workspace.",
+                "scores": [
+                    {t_disp: 10, t_pen: 10, t_perf: 8, t_bat: 9, t_port: 9, t_val: 5},
+                    {t_disp: 10, t_pen: 10, t_perf: 8, t_bat: 9, t_port: 9, t_val: 9},
+                    {t_disp: 10, t_pen: 10, t_perf: 7, t_bat: 9, t_port: 9, t_val: 4},
+                    {t_disp: 10, t_pen: 10, t_perf: 8, t_bat: 9, t_port: 9, t_val: 8},
+                    {t_disp: 10, t_pen: 10, t_perf: 8, t_bat: 9, t_port: 9, t_val: 5},
+                ],
+            },
+            {
+                "slug": "lenovo-tab-p12-pro",
+                "brand": "Lenovo",
+                "name": "Tab P12 Pro",
+                "price": "579.00",
+                "description": "12.6-inch 120Hz AMOLED entertainment & secondary monitor tablet with quad JBL Dolby Atmos speakers.",
+                "specs": {"chip": "Snapdragon 870", "ram_gb": 8, "storage_gb": 256, "screen_in": 12.6, "display_hz": 120, "battery_mah": 10200, "weight_g": 565},
+                "pros": "Gorgeous AMOLED screen, doubles as a wireless Windows second monitor, booming JBL audio.",
+                "cons": "Older Snapdragon 870 chip and slower Android OS update cadence.",
+                "scores": [
+                    {t_disp: 9, t_pen: 8, t_perf: 7, t_bat: 9, t_port: 8, t_val: 8},
+                    {t_disp: 9, t_pen: 8, t_perf: 7, t_bat: 8, t_port: 8, t_val: 8},
+                    {t_disp: 9, t_pen: 7, t_perf: 7, t_bat: 9, t_port: 8, t_val: 8},
+                    {t_disp: 9, t_pen: 8, t_perf: 7, t_bat: 9, t_port: 8, t_val: 7},
+                    {t_disp: 9, t_pen: 8, t_perf: 7, t_bat: 9, t_port: 8, t_val: 8},
+                ],
+            },
+            {
+                "slug": "google-pixel-tablet",
+                "brand": "Google",
+                "name": "Pixel Tablet",
+                "price": "399.00",
+                "description": "Clean Android home & media tablet powered by Tensor G2 with optional magnetic Charging Speaker Dock.",
+                "specs": {"chip": "Google Tensor G2", "ram_gb": 8, "storage_gb": 128, "screen_in": 11.0, "display_hz": 60, "battery_mah": 7020, "weight_g": 493},
+                "pros": "Clean bloat-free Android, smart home hub mode, friendly USD 399 entry price.",
+                "cons": "60Hz display and no official first-party keyboard or magnetic stylus.",
+                "scores": [
+                    {t_disp: 7, t_pen: 6, t_perf: 7, t_bat: 8, t_port: 9, t_val: 8},
+                    {t_disp: 7, t_pen: 6, t_perf: 7, t_bat: 8, t_port: 9, t_val: 9},
+                    {t_disp: 7, t_pen: 6, t_perf: 7, t_bat: 8, t_port: 9, t_val: 8},
+                    {t_disp: 7, t_pen: 5, t_perf: 7, t_bat: 8, t_port: 9, t_val: 8},
+                    {t_disp: 7, t_pen: 6, t_perf: 8, t_bat: 8, t_port: 9, t_val: 8},
+                ],
+            },
+        ]
+
+        # Optional --reset: remove obsolete criteria on seeded categories (preserves custom criteria unless --reset is passed)
+        if options.get("reset"):
+            keep_by_cat = {
+                laptops.id: laptop_criteria_ids,
+                phones.id: phone_criteria_ids,
+                headphones.id: audio_criteria_ids,
+                tablets.id: tablet_criteria_ids,
+            }
+            for cat_id, keep_ids in keep_by_cat.items():
+                obsolete = Criteria.objects.filter(category_id=cat_id).exclude(id__in=keep_ids)
+                if obsolete.exists():
+                    ReviewScore.objects.filter(criteria__in=obsolete).delete()
+                    obsolete.delete()
+
+        # Seed all 40 products and 200 buyer reviews
         def seed_product_list(cat_obj: Category, items: list[dict]) -> dict[str, Product]:
             created_map: dict[str, Product] = {}
             for item in items:
@@ -529,14 +988,16 @@ class Command(BaseCommand):
                 )
                 created_map[item["slug"]] = prod
                 for idx, score_map in enumerate(item["scores"]):
+                    avg_given = round(sum(score_map.values()) / max(len(score_map), 1))
+                    overall = max(1, min(10, avg_given))
                     rev, _ = Review.objects.update_or_create(
                         user=reviewers[idx],
                         product=prod,
                         defaults={
-                            "overall_rating": 9 if idx % 2 == 0 else 8,
-                            "pros": item["pros"],
-                            "cons": item["cons"],
-                            "comment": f"Demo review of {prod.brand} {prod.name}.",
+                            "overall_rating": overall,
+                            "pros": item["pros"] if idx == 0 else "",
+                            "cons": item["cons"] if idx in (0, len(item["scores"]) - 1) else "",
+                            "comment": f"{REVIEWER_PERSPECTIVES[idx % len(REVIEWER_PERSPECTIVES)]} ({prod.brand} {prod.name})",
                         },
                     )
                     for crit, val in score_map.items():
@@ -547,27 +1008,36 @@ class Command(BaseCommand):
 
         laptop_map = seed_product_list(laptops, laptop_catalog)
         phone_map = seed_product_list(phones, phone_catalog)
+        audio_map = seed_product_list(headphones, audio_catalog)
+        tablet_map = seed_product_list(tablets, tablet_catalog)
 
         SavedProduct.objects.get_or_create(user=admin_user, product=laptop_map["lenovo-loq-15irh8"])
         SavedProduct.objects.get_or_create(user=admin_user, product=laptop_map["asus-rog-zephyrus-g14-2024"])
         SavedProduct.objects.get_or_create(user=admin_user, product=phone_map["galaxy-s24-ultra"])
+        SavedProduct.objects.get_or_create(user=admin_user, product=audio_map["sony-wh-1000xm5"])
+        SavedProduct.objects.get_or_create(user=admin_user, product=tablet_map["apple-ipad-air-11-m2"])
 
-        DecisionEntry.objects.update_or_create(
+        # Safe idempotent seed: avoids MultipleObjectsReturned if admin already logged additional decisions
+        demo_decision = DecisionEntry.objects.filter(
             user=admin_user,
             category=laptops,
             chosen_product=laptop_map["lenovo-loq-15irh8"],
-            defaults={
-                "weights_snapshot": {"GPU & AI Performance": 10.0, "Cooling & Thermals": 9.0, "Battery Life": 4.0, "Portability": 5.0},
-                "rationale": "Selected Lenovo LOQ 15IRH8 for CUDA and local LLM workloads.",
-                "expected_outcome": "Smooth local model execution and stable thermals.",
-                "expected_rating": 8,
-                "actual_experience": "Exceeded expectations in PyTorch and Ollama over 6 months.",
-                "satisfaction_rating": 9,
-            },
-        )
+        ).first()
+        if demo_decision is None:
+            DecisionEntry.objects.create(
+                user=admin_user,
+                category=laptops,
+                chosen_product=laptop_map["lenovo-loq-15irh8"],
+                weights_snapshot={"GPU & AI Performance": 10.0, "Cooling & Thermals": 9.0, "Battery Life": 4.0, "Portability": 5.0},
+                rationale="Selected Lenovo LOQ 15IRH8 for CUDA and local LLM workloads.",
+                expected_outcome="Smooth local model execution and stable thermals.",
+                expected_rating=8,
+                actual_experience="Exceeded expectations in PyTorch and Ollama over 6 months.",
+                satisfaction_rating=9,
+            )
 
         self.stdout.write(
             self.style.SUCCESS(
-                "✅ Seeded 20 laptops & smartphones (11 brands) and 100 synthetic DEMO reviews. All review scores are demo data."
+                "Seeded 4 categories (40 products across Laptops, Smartphones, Audio & Tablets) and 200 demo reviews."
             )
         )

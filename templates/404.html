@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Page Not Found — Decision Intelligence{% endblock %}
+
+{% block content %}
+<div class="card auth-card u-ta-center">
+    <span class="badge badge-warning mb-3">404</span>
+    <h1 class="mb-2">Page Not Found</h1>
+    <p class="text-muted mb-4">
+        The product, category, or page you requested could not be found.
+    </p>
+    <div class="flex-row-gap-2" style="justify-content: center;">
+        <a href="{% url 'home' %}" class="btn">
+            <i data-lucide="home" class="icon-inline"></i> Back to Home
+        </a>
+        <a href="{% url 'catalog:product_search' %}" class="btn btn-outline">
+            <i data-lucide="search" class="icon-inline"></i> Browse Catalog
+        </a>
+    </div>
+</div>
+{% endblock %}

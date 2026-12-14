@@ -50,7 +50,14 @@ class DecisionEntry(TimeStampedModel):
                     | (Q(satisfaction_rating__gte=1) & Q(satisfaction_rating__lte=10))
                 ),
                 name="journal_satisfaction_between_1_and_10_or_null",
-            )
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(expected_rating__isnull=True)
+                    | (Q(expected_rating__gte=1) & Q(expected_rating__lte=10))
+                ),
+                name="journal_expected_between_1_and_10_or_null",
+            ),
         ]
 
     @property

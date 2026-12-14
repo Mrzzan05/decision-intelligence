@@ -6,10 +6,9 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
 import sys  # noqa: E402
 
-# Optional: Django Debug Toolbar (development only).
-#  - not installed while running the tests (it must not be active during `manage.py test`)
-#  - SHOW_DEBUG_TOOLBAR=False in .env hides it completely (e.g. for clean screenshots)
-if "test" not in sys.argv and env.bool("SHOW_DEBUG_TOOLBAR", default=True):  # noqa: F405
+# Optional: Django Debug Toolbar (development only, opt-in via SHOW_DEBUG_TOOLBAR=True in .env).
+# Kept off by default so the floating sidebar does not clutter demos or screenshots.
+if "test" not in sys.argv and env.bool("SHOW_DEBUG_TOOLBAR", default=False):  # noqa: F405
     try:
         import debug_toolbar  # noqa: F401
 

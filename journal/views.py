@@ -1,8 +1,11 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Avg
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
+from accounts.models import UserPreference
 from catalog.models import Product, SavedProduct
 from journal.forms import DecisionEntryForm
 from journal.models import DecisionEntry
@@ -48,6 +51,7 @@ def record_decision_view(request: HttpRequest, product_slug: str) -> HttpRespons
 
         if form.is_valid():
             form.save()
+            messages.success(request, f"Decision for {product} recorded in your journal.")
             return redirect("journal_list")
     else:
         form = DecisionEntryForm()
@@ -76,6 +80,7 @@ def update_decision_experience_view(
         form = DecisionEntryForm(request.POST, instance=entry)
         if form.is_valid():
             form.save()
+            messages.success(request, f"Post-purchase outcome for {entry.chosen_product} updated.")
             return redirect("journal_list")
     else:
         form = DecisionEntryForm(instance=entry)
@@ -91,6 +96,20 @@ def update_decision_experience_view(
 
 
 @login_required
+@require_POST
+def delete_decision_view(request: HttpRequest, entry_id: int) -> HttpResponse:
+    entry = get_object_or_404(
+        DecisionEntry.objects.select_related("chosen_product"),
+        pk=entry_id,
+        user=request.user,
+    )
+    product_name = str(entry.chosen_product)
+    entry.delete()
+    messages.info(request, f"Deleted decision entry for {product_name}.")
+    return redirect("journal_list")
+
+
+@login_required
 def dashboard_view(request: HttpRequest) -> HttpResponse:
     decisions = list(
         DecisionEntry.objects.filter(user=request.user)
@@ -101,6 +120,11 @@ def dashboard_view(request: HttpRequest) -> HttpResponse:
         .select_related("product__category")
     )
     user_reviews = request.user.reviews.select_related("product__category")
+    user_preference = (
+        UserPreference.objects.select_related("preferred_category")
+        .filter(user=request.user)
+        .first()
+    )
 
     aggs = DecisionEntry.objects.filter(user=request.user).aggregate(
         avg_expected=Avg("expected_rating"),
@@ -109,8 +133,10 @@ def dashboard_view(request: HttpRequest) -> HttpResponse:
 
     context = {
         "decisions": decisions,
+        "recent_decisions": decisions[:5],
         "saved_products": saved_products,
         "user_reviews": user_reviews,
+        "user_preference": user_preference,
         # None (not 0.0) when nothing was recorded, so the dashboard can show "-" instead of a fake 0/10
         "avg_expected": round(float(aggs["avg_expected"]), 1) if aggs["avg_expected"] is not None else None,
         "avg_actual": round(float(aggs["avg_actual"]), 1) if aggs["avg_actual"] is not None else None,
@@ -118,3 +144,4 @@ def dashboard_view(request: HttpRequest) -> HttpResponse:
         "analytics": build_platform_analytics(),
     }
     return render(request, "journal/dashboard.html", context)
+

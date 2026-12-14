@@ -1,36 +1,56 @@
 {% extends "base.html" %}
 
-{% block title %}My Profile & Preferences{% endblock %}
+{% block title %}My Profile &amp; Preferences{% endblock %}
 
 {% block content %}
-<div class="card u-maxw-680px u-m-0-auto">
-    <h1 class="u-mb-0-5rem">Account & Decision Preferences</h1>
-    <p class="u-c-muted u-mb-1-5rem">Logged in as <strong>{{ user.email }}</strong></p>
+<div class="card profile-card">
+    <h1 class="mb-2">Account &amp; Decision Preferences</h1>
+    <p class="text-muted mb-4">Logged in as <strong>{{ user.email }}</strong></p>
 
-    <form method="post">
+    {% if user_form.errors or pref_form.errors %}
+        <div class="alert alert-danger" role="alert">
+            <div class="alert-body">
+                <strong>Please correct the errors below:</strong>
+                {% for error in user_form.non_field_errors %}<div>&bull; {{ error }}</div>{% endfor %}
+                {% for error in pref_form.non_field_errors %}<div>&bull; {{ error }}</div>{% endfor %}
+                {% for field in user_form %}{% for error in field.errors %}<div>&bull; {{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
+                {% for field in pref_form %}{% for error in field.errors %}<div>&bull; {{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
+    <form method="post" novalidate>
         {% csrf_token %}
-        <h3 class="u-mb-0-75rem">Personal Information</h3>
+        <h3 class="mb-3">Personal Information</h3>
         {% for field in user_form %}
-            <div class="u-mb-1rem">
-                <label class="u-fw-600 u-d-block u-mb-0-3rem" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            <div class="mb-4">
+                <label class="u-fw-600 u-d-block mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
+                {% for error in field.errors %}
+                    <div class="field-error">{{ error }}</div>
+                {% endfor %}
             </div>
         {% endfor %}
 
-        <hr class="u-m-1-5rem-0 u-border-none u-border-top-1px-solid-border">
+        <hr class="form-divider">
 
-        <h3 class="u-mb-0-75rem">Decision Intelligence Preferences</h3>
+        <h3 class="mb-3">Decision Intelligence Preferences</h3>
         {% for field in pref_form %}
-            <div class="u-mb-1rem">
-                <label class="u-fw-600 u-d-block u-mb-0-3rem" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            <div class="mb-4">
+                <label class="u-fw-600 u-d-block mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
                 {% if field.help_text %}
-                    <small class="u-c-muted u-d-block">{{ field.help_text }}</small>
+                    <small class="text-muted text-xs u-d-block mt-1">{{ field.help_text }}</small>
                 {% endif %}
+                {% for error in field.errors %}
+                    <div class="field-error">{{ error }}</div>
+                {% endfor %}
             </div>
         {% endfor %}
 
-        <button type="submit" class="btn u-mt-0-5rem">Save Preferences</button>
+        <button type="submit" class="btn mt-2">
+            <i data-lucide="save" class="icon-inline"></i> Save Preferences
+        </button>
     </form>
 </div>
 {% endblock %}

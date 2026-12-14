@@ -134,9 +134,7 @@ def generate_smart_summary(
 
         elif avg <= min(6.5, cat_mean - 0.3) or avg < 6.0:
             if len(cons) < 3:
-                cons.append(
-                    f"{crit.name} is a common complaint among users ({avg:.1f}/10)"
-                )
+                cons.append(f"{crit.name} is a common complaint among users ({avg:.1f}/10)")
 
     basis_text = f"Based on {review_count} review{'s' if review_count != 1 else ''}"
     if pros and not cons:
@@ -381,8 +379,9 @@ def build_category_comparison_matrix(
         }
 
     primary_category = products[0].category
-    same_cat_products = [p for p in products if p.category_id == primary_category.id][:4]
-    cross_category_warning = len(same_cat_products) < len(products)
+    same_cat_all = [p for p in products if p.category_id == primary_category.id]
+    cross_category_warning = len(same_cat_all) < len(products)
+    same_cat_products = same_cat_all[:4]
 
     ranked_all = rank_products_for_category(primary_category, weights=weights)
     ranked_map = {rp.id: rp for rp in ranked_all}
@@ -442,14 +441,21 @@ def build_category_comparison_matrix(
         group_name = field_def.get("group", "General")
 
         raw_values = [(p.specs or {}).get(key) for p in enriched_products]
+        all_none = all(v is None for v in raw_values)
         non_null_str = {str(v).strip().lower() for v in raw_values if v is not None}
-        is_identical = len(enriched_products) >= 2 and len(non_null_str) == 1 and None not in raw_values
+        is_identical = len(enriched_products) >= 2 and (
+            all_none or (len(non_null_str) == 1 and None not in raw_values)
+        )
 
         if is_identical:
             identical_count += 1
 
         winner_val = None
-        numeric_vals = [float(v) for v in raw_values if isinstance(v, (int, float))]
+        numeric_vals = [
+            float(v)
+            for v in raw_values
+            if isinstance(v, (int, float)) and not isinstance(v, bool)
+        ]
         if len(numeric_vals) >= 2 and not is_identical and higher_is_better is not None:
             winner_val = max(numeric_vals) if higher_is_better else min(numeric_vals)
 
@@ -460,6 +466,7 @@ def build_category_comparison_matrix(
             is_win = (
                 winner_val is not None
                 and isinstance(rv, (int, float))
+                and not isinstance(rv, bool)
                 and float(rv) == winner_val
             )
             if is_win and len(advantages_map[p.id]) < 4:

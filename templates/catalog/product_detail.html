@@ -3,19 +3,21 @@
 {% block title %}{{ product }} — Intelligence Profile{% endblock %}
 
 {% block content %}
-<a href="{% url 'recommendations:category_recommendations' product.category.slug %}" class="text-muted">
+<a href="{% url 'recommendations:category_recommendations' product.category.slug %}{% if weights_query %}?{{ weights_query }}{% endif %}" class="text-muted text-sm">
     <i data-lucide="arrow-left" class="icon-inline"></i> Back to {{ product.category.name }} matrix
 </a>
 
-<div class="page-head u-mt-space-3">
-    <div>
+<div class="page-head mt-3">
+    <div class="detail-hero-left">
         {% include "partials/product_visual.html" with product=product compact=True %}
-        <span class="eyebrow">{{ product.category.name }}</span>
-        <h1>{{ product.brand }} {{ product.name }}</h1>
-        {% if product.description %}<p>{{ product.description }}</p>{% endif %}
+        <div>
+            <span class="eyebrow">{{ product.category.name }}</span>
+            <h1>{{ product.brand }} {{ product.name }}</h1>
+            {% if product.description %}<p class="mt-1">{{ product.description }}</p>{% endif %}
+        </div>
     </div>
     <div class="u-ta-right">
-        <div class="stat-value u-fs-text-2xl u-fw-800">&dollar;{{ product.price }}</div>
+        <div class="u-fs-text-2xl u-fw-800">&dollar;{{ product.price }}</div>
         {% if product.has_sufficient_data %}
             <span class="badge badge-success">{{ product.match_percentage }}% match &middot; {{ product.weighted_score }}/10</span>
         {% else %}
@@ -24,7 +26,7 @@
     </div>
 </div>
 
-<div class="u-d-flex u-gap-space-2 u-flex-wrap-wrap u-mb-space-5">
+<div class="flex-row-gap-2 mb-5">
     <button type="button" class="btn btn-outline" aria-pressed="false" data-compare-slug="{{ product.slug }}" data-compare-name="{{ product.brand }} {{ product.name }}" data-compare-category="{{ product.category.slug }}">
         <i data-lucide="scale" class="icon-inline"></i> <span class="compare-label">Compare</span>
     </button>
@@ -37,23 +39,30 @@
             </button>
         </form>
     {% endif %}
-    <a href="{% url 'reviews:write_review' product.slug %}" class="btn btn-outline"><i data-lucide="pen-line" class="icon-inline"></i> Write / edit my review</a>
-    <a href="{% url 'record_decision' product.slug %}" class="btn"><i data-lucide="bookmark-check" class="icon-inline"></i> Log decision</a>
+    <a href="{% url 'reviews:write_review' product.slug %}" class="btn btn-outline">
+        <i data-lucide="pen-line" class="icon-inline"></i>
+        {% if user_has_review %}Edit my review{% else %}Write a review{% endif %}
+    </a>
+    <a href="{% url 'record_decision' product.slug %}{% if weights_query %}?{{ weights_query }}{% endif %}" class="btn">
+        <i data-lucide="bookmark-check" class="icon-inline"></i> Log decision
+    </a>
 </div>
 
-<div class="grid-2">
-    <section class="card">
+<div class="grid-2 mb-4">
+    <section class="card mb-0">
         <h2 class="u-fs-text-lg">What reviewers say</h2>
         {% include "partials/smart_summary.html" with summary=smart_summary %}
         {% if product.dealbreakers %}
-            <div class="alert alert-warning u-mt-space-3">
-                Scores below 6 on criteria you rated highly: {{ product.dealbreakers|join:", " }}.
+            <div class="alert alert-warning mt-3">
+                <div class="alert-body">
+                    Scores below 6 on criteria you rated highly: {{ product.dealbreakers|join:", " }}.
+                </div>
             </div>
         {% endif %}
     </section>
 
-    <section class="card">
-        <h2 class="u-fs-text-lg u-mb-space-3">Scores by criterion</h2>
+    <section class="card mb-0">
+        <h2 class="u-fs-text-lg mb-3">Scores by criterion</h2>
         {% for item in criteria_breakdown %}
             <div class="crit-row {% if item.is_subcriterion %}is-sub{% endif %}">
                 <div class="crit-head">
@@ -74,7 +83,7 @@
     <h2 class="u-fs-text-lg">Specifications</h2>
     {% regroup normalized_specs by group as spec_groups %}
     {% for group in spec_groups %}
-        <h3 class="eyebrow u-mt-space-4">{{ group.grouper }}</h3>
+        <h3 class="eyebrow mt-4">{{ group.grouper }}</h3>
         <div class="spec-pills">
             {% for spec in group.list %}
                 <span class="spec-pill"><strong>{{ spec.label }}:</strong> {{ spec.display_value }}</span>
@@ -89,11 +98,18 @@
 {% for rev in reviews %}
     <article class="card review-card">
         <div class="review-meta">
-            <strong>{{ rev.user.display_name }}</strong>
+            <div>
+                <strong>{{ rev.user.display_name }}</strong>
+                <span class="text-muted text-xs ml-2">{{ rev.created_at|date:"M d, Y" }}</span>
+            </div>
             <span class="badge badge-primary">Overall {{ rev.overall_rating }}/10</span>
         </div>
-        {% if rev.pros %}<p><span class="rt-sign u-background-success-soft u-c-success-text u-d-inline-flex u-w-1-3rem u-h-1-3rem">+</span> {{ rev.pros }}</p>{% endif %}
-        {% if rev.cons %}<p><span class="rt-sign u-background-danger-soft u-c-danger-text u-d-inline-flex u-w-1-3rem u-h-1-3rem">&minus;</span> {{ rev.cons }}</p>{% endif %}
+        {% if rev.pros %}
+            <p class="rt-item rt-pro mt-2"><span class="rt-sign">+</span><span>{{ rev.pros }}</span></p>
+        {% endif %}
+        {% if rev.cons %}
+            <p class="rt-item rt-con mt-2"><span class="rt-sign">&minus;</span><span>{{ rev.cons }}</span></p>
+        {% endif %}
         {% if rev.comment %}<p>{{ rev.comment }}</p>{% endif %}
         <div class="spec-pills">
             {% for sc in rev.scores.all %}
@@ -101,7 +117,7 @@
             {% endfor %}
         </div>
         {% if rev.user_id == user.id %}
-            <div class="flex-row-gap-2">
+            <div class="flex-row-gap-2 mt-2">
                 <a href="{% url 'reviews:write_review' product.slug %}" class="btn btn-outline btn-sm">Edit</a>
                 <form method="post" action="{% url 'reviews:delete_review' product.slug %}" class="inline-form" onsubmit="return confirm('Delete your review?');">
                     {% csrf_token %}
@@ -111,7 +127,9 @@
         {% endif %}
     </article>
 {% empty %}
-    <div class="card"><p>No reviews yet. <a href="{% url 'reviews:write_review' product.slug %}">Be the first to review this product.</a></p></div>
+    <div class="card">
+        <p>No reviews yet. <a href="{% url 'reviews:write_review' product.slug %}">Be the first to review this product.</a></p>
+    </div>
 {% endfor %}
 {% if reviews.paginator.num_pages > 1 %}
     <nav class="review-pager" aria-label="Review pages">

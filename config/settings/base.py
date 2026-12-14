@@ -70,10 +70,13 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-# 5. Database Configuration (PostgreSQL via DATABASE_URL)
-# Example in .env: DATABASE_URL=postgres://postgres:password@localhost:5432/decision_db
+# 5. Database Configuration (PostgreSQL via DATABASE_URL, with local SQLite fallback)
+# Example in .env: DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/decision_intelligence
 DATABASES = {
-    "default": env.db("DATABASE_URL"),
+    "default": env.db(
+        "DATABASE_URL",
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+    ),
 }
 
 # 6. Custom User Model (MUST be set before first migration)
@@ -108,3 +111,4 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
+

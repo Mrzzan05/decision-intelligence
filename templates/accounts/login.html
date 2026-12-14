@@ -3,28 +3,38 @@
 {% block title %}Sign In — Decision Intelligence{% endblock %}
 
 {% block content %}
-<div class="card u-maxw-460px u-m-2rem-auto">
-    <h1>Sign In</h1>
+<div class="card auth-card">
+    <h1 class="mb-2">Sign In</h1>
     <p class="text-muted mb-4">Sign in with your email address to access your Decision Journal and preferences.</p>
 
-    {% if form.errors %}
-        <div class="alert alert-danger">
-            Invalid email or password. Please try again.
+    {% if form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">
+            <div class="alert-body">
+                {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+            </div>
+        </div>
+    {% elif form.errors %}
+        <div class="alert alert-danger" role="alert">
+            <div class="alert-body">Invalid email or password. Please try again.</div>
         </div>
     {% endif %}
 
-    <form method="post">
+    <form method="post" novalidate>
         {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
         {% for field in form %}
             <div class="mb-4">
-                <label for="{{ field.id_for_label }}"><strong>{{ field.label }}</strong></label>
+                <label class="u-fw-600 u-d-block mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
+                {% for error in field.errors %}
+                    <div class="field-error">{{ error }}</div>
+                {% endfor %}
             </div>
         {% endfor %}
         <button type="submit" class="btn btn-block">Sign In</button>
     </form>
 
-    <p class="text-muted u-mt-space-4 u-ta-center u-fs-text-sm">
+    <p class="text-muted mt-4 u-ta-center text-sm">
         Don't have an account? <a href="{% url 'accounts:signup' %}">Create one now</a>
     </p>
 </div>

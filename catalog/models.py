@@ -1,6 +1,8 @@
+from decimal import Decimal
 from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 
 from catalog.managers import ProductQuerySet
@@ -48,6 +50,23 @@ class Category(TimeStampedModel):
                         )
                     }
                 )
+        if not isinstance(self.presets, dict):
+            raise ValidationError({"presets": "presets must be a JSON object (dictionary)."})
+        for preset_key, preset_val in self.presets.items():
+            if not isinstance(preset_val, dict):
+                raise ValidationError(
+                    {"presets": f"Preset '{preset_key}' must be a dictionary."}
+                )
+            weights_map = preset_val.get("weights", {})
+            if not isinstance(weights_map, dict):
+                raise ValidationError(
+                    {"presets": f"Preset '{preset_key}' weights must be a dictionary."}
+                )
+            for cname, wval in weights_map.items():
+                if isinstance(wval, bool) or not isinstance(wval, (int, float)) or not (0 <= wval <= 10):
+                    raise ValidationError(
+                        {"presets": f"Preset '{preset_key}' weight for '{cname}' must be a number between 0 and 10."}
+                    )
 
     def __str__(self) -> str:
         return self.name
@@ -91,6 +110,16 @@ class Criteria(TimeStampedModel):
             )
         ]
 
+    def clean(self) -> None:
+        super().clean()
+        if self.parent_id:
+            if self.pk and self.parent_id == self.pk:
+                raise ValidationError({"parent": "A criterion cannot be its own parent."})
+            if self.category_id and self.parent.category_id != self.category_id:
+                raise ValidationError(
+                    {"parent": "Parent criterion must belong to the same category."}
+                )
+
     def __str__(self) -> str:
         if self.parent_id:
             return f"{self.parent.name} -> {self.name} ({self.category.name})"
@@ -110,6 +139,7 @@ class Product(TimeStampedModel):
         max_digits=10,
         decimal_places=2,
         default=0.00,
+        validators=[MinValueValidator(Decimal("0.00"))],
         help_text="Market price in USD.",
     )
     description = models.TextField(blank=True)

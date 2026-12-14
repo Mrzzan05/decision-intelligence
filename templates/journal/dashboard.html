@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Dashboard - Decision Intelligence{% endblock %}
+{% block title %}Dashboard — Decision Intelligence{% endblock %}
 
 {% block content %}
 <section class="dashboard-hero-card">
@@ -13,18 +13,23 @@
             <p class="text-muted text-sm">
                 Your shortlist, your reviews, and how well your expectations matched reality.
             </p>
-            {% if user.preference and user.preference.preferred_category %}
-                <div class="mt-2">
-                    <span class="badge badge-success">
-                        <i data-lucide="heart" class="icon-inline"></i>
-                        Favorite Category:
-                        <a href="{% url 'recommendations:category_recommendations' user.preference.preferred_category.slug %}" class="link-inherit-underline">
-                            {{ user.preference.preferred_category.name }}
+            {% if user_preference and user_preference.preferred_category or user_preference and user_preference.default_budget %}
+                <div class="flex-row-gap-2 mt-2">
+                    {% if user_preference.preferred_category %}
+                        <span class="badge badge-success">
+                            <i data-lucide="heart" class="icon-inline"></i>
+                            Favorite Category:
+                            <a href="{% url 'recommendations:category_recommendations' user_preference.preferred_category.slug %}" class="link-inherit-underline">
+                                {{ user_preference.preferred_category.name }}
+                            </a>
+                        </span>
+                    {% endif %}
+                    {% if user_preference.default_budget %}
+                        <a href="{% url 'catalog:product_search' %}?max_price={{ user_preference.default_budget|floatformat:'-2' }}" class="badge badge-primary">
+                            <i data-lucide="wallet" class="icon-inline"></i>
+                            Target Budget: &dollar;{{ user_preference.default_budget }}
                         </a>
-                        {% if user.preference.default_budget %}
-                            (Target Budget: &dollar;{{ user.preference.default_budget }})
-                        {% endif %}
-                    </span>
+                    {% endif %}
                 </div>
             {% endif %}
         </div>
@@ -102,7 +107,14 @@
                     <a href="{% url 'catalog:product_detail' item.product.slug %}"><strong>{{ item.product }}</strong></a>
                     <span class="text-muted text-xs">&dollar;{{ item.product.price }}</span>
                 </div>
-                <a href="{% url 'record_decision' item.product.slug %}" class="btn btn-outline btn-sm">Decide</a>
+                <div class="flex-row-gap-2">
+                    <a href="{% url 'record_decision' item.product.slug %}" class="btn btn-outline btn-sm">Decide</a>
+                    <form method="post" action="{% url 'catalog:toggle_saved_product' item.product.slug %}" class="inline-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'dashboard' %}">
+                        <button type="submit" class="btn btn-outline btn-sm" title="Remove from shortlist" aria-label="Remove from shortlist">&times;</button>
+                    </form>
+                </div>
             </div>
         {% empty %}
             <p class="text-muted text-sm">Nothing saved yet. Use <em>Save</em> on a product page to build a shortlist.</p>
@@ -130,10 +142,10 @@
 
 <div class="card mb-5">
     <div class="flex-between mb-3">
-        <h3><i data-lucide="history" class="icon-inline"></i> Recent decision history ({{ decisions|length }})</h3>
+        <h3><i data-lucide="history" class="icon-inline"></i> Recent decision history ({{ decision_count }})</h3>
         <a href="{% url 'journal_list' %}" class="btn btn-outline btn-sm">View full journal</a>
     </div>
-    {% for entry in decisions %}
+    {% for entry in recent_decisions %}
         <div class="flex-between list-row-divider">
             <div>
                 <span class="badge badge-primary">{{ entry.category.name }}</span>
@@ -143,8 +155,12 @@
                 <span class="text-muted text-xs ml-2">{{ entry.created_at|date:"M d, Y" }}</span>
             </div>
             <div class="flex-row-center-gap-2">
-                <span class="spec-pill">Expected: {{ entry.expected_rating|default:"-" }}/10</span>
-                <span class="spec-pill">Actual: {{ entry.satisfaction_rating|default:"Pending" }}/10</span>
+                <span class="spec-pill">
+                    Expected: {% if entry.expected_rating %}{{ entry.expected_rating }}/10{% else %}&ndash;{% endif %}
+                </span>
+                <span class="spec-pill">
+                    Actual: {% if entry.satisfaction_rating %}{{ entry.satisfaction_rating }}/10{% else %}Pending{% endif %}
+                </span>
                 <a href="{% url 'update_decision' entry.id %}" class="btn btn-outline btn-sm">Update outcome</a>
             </div>
         </div>
@@ -155,8 +171,8 @@
 
 <h2 class="u-m-space-5-0-space-3">Platform analytics</h2>
 <div class="grid-2">
-    <section class="card">
-        <h3 class="u-fs-text-base">Most reviewed products</h3>
+    <section class="card mb-0">
+        <h3 class="u-fs-text-base mb-3">Most reviewed products</h3>
         {% for p in analytics.most_reviewed %}
             <div class="bar-row">
                 <a href="{% url 'catalog:product_detail' p.slug %}">{{ p.brand }} {{ p.name }}</a>
@@ -166,8 +182,8 @@
         {% empty %}<p class="text-muted">No reviews yet.</p>{% endfor %}
     </section>
 
-    <section class="card">
-        <h3 class="u-fs-text-base">Highest average rating</h3>
+    <section class="card mb-0">
+        <h3 class="u-fs-text-base mb-3">Highest average rating</h3>
         {% for p in analytics.top_rated %}
             <div class="bar-row">
                 <a href="{% url 'catalog:product_detail' p.slug %}">{{ p.brand }} {{ p.name }}</a>
@@ -177,15 +193,15 @@
         {% empty %}<p class="text-muted">No reviews yet.</p>{% endfor %}
     </section>
 
-    <section class="card">
-        <h3 class="u-fs-text-base">Reviews per category</h3>
+    <section class="card mb-0">
+        <h3 class="u-fs-text-base mb-3">Reviews per category</h3>
         {% for c in analytics.by_category %}
             <div class="flex-between u-p-space-1-0"><span>{{ c.name }}</span><strong>{{ c.review_total }}</strong></div>
         {% empty %}<p class="text-muted">No data yet.</p>{% endfor %}
     </section>
 
-    <section class="card">
-        <h3 class="u-fs-text-base">Review activity by month</h3>
+    <section class="card mb-0">
+        <h3 class="u-fs-text-base mb-3">Review activity by month</h3>
         {% for m in analytics.monthly %}
             <div class="bar-row">
                 <span>{{ m.month|date:"M Y" }}</span>
